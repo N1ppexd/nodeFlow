@@ -245,3 +245,9 @@ select.field { cursor: pointer; }
 .popup__head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .popup__head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .popup pre { margin: 0; padding: 10px; overflow: auto; font: 12px/1.45 var(--mono); user-select: text; }
+
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.run-data {
+  margin: 0; padding: 8px; max-height: 120px; overflow: auto;
+  background: var(--bg, #14161c); border-radius: 6px; font-size: 12px;
+}

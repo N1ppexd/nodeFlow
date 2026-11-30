@@ -9,3 +9,5 @@ export { validateFlowchart } from './validate';
 export type { FlowIssue } from './validate';
 export { FLOW_KINDS } from './shape';
 export type { FlowShape } from './shape';
+export { FlowRunner } from './run';
+export type { RunChoice, RunState } from './run';

@@ -1,6 +1,7 @@
 import { Editor } from '../canvas/editor';
 import type { GraphData, GraphNode, NodeId } from '../core/types';
 import { layeredLayout, type FlowDirection } from './layout';
+import { FlowRunner, type RunState } from './run';
 import { flowShape } from './shape';
 import { validateFlowchart, type FlowIssue } from './validate';
 
@@ -15,15 +16,23 @@ export class FlowEditor extends Editor {
   /** Nodes highlighted by the last `validate()`; cleared by the next edit. */
   flagged = new Set<NodeId>();
 
+  /** Active run, or null. Any edit or reload ends it. */
+  runner: FlowRunner | null = null;
+  private runListeners = new Set<(state: RunState) => void>();
+
   constructor() {
     super();
     this.defaultDirected = true;
   }
 
-  /** A graph with any unpositioned node is arranged automatically. */
+  /**
+   * Links that don't say otherwise get arrows (`directed: false` keeps a link plain).
+   * A graph with any unpositioned node is arranged automatically.
+   */
   override loadGraph(data: GraphData): void {
-    super.loadGraph(data);
+    super.loadGraph({ ...data, links: data.links.map(l => ({ ...l, directed: l.directed ?? true })) });
     this.flagged.clear();
+    this.runStop();
     if (data.nodes.some(n => n.x == null || n.y == null)) this.arrange('TB');
   }
 
@@ -57,8 +66,39 @@ export class FlowEditor extends Editor {
     this.flagged.clear();
   }
 
+  /** Subscribes to run progress (start, step, stop). Returns an unsubscribe function. */
+  onRun(fn: (state: RunState) => void): () => void {
+    this.runListeners.add(fn);
+    return () => { this.runListeners.delete(fn); };
+  }
+
+  /** Starts a run at the start node, restarting any run in progress. */
+  runStart(): RunState {
+    this.runner = new FlowRunner(this.graph.toData());
+    return this.runNotify(this.runner.start());
+  }
+
+  /** Advances the run one node, starting it if needed. At a fork, `choice` (target id or link label) picks the branch. */
+  runStep(choice?: NodeId | string): RunState {
+    if (!this.runner) return this.runStart();
+    return this.runNotify(this.runner.step(choice));
+  }
+
+  /** Ends the run and clears the highlighting. */
+  runStop(): RunState {
+    if (!this.runner) return { status: 'idle', node: null, choices: [], path: [] };
+    this.runner = null;
+    return this.runNotify({ status: 'idle', node: null, choices: [], path: [] });
+  }
+
+  private runNotify(state: RunState): RunState {
+    this.runListeners.forEach(fn => fn(state));
+    return state;
+  }
+
   protected override emitChange(): void {
     this.flagged.clear();
+    this.runStop();
     super.emitChange();
   }
 

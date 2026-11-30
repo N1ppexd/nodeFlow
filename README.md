@@ -118,6 +118,13 @@ A -> B | Yes      # link label
 - **Auto-layout**: `autoLayout('TB' | 'LR')` arranges nodes in layers following link direction (cycles are tolerated). Also exported as `layeredLayout`.
 - **Validation**: `validate()` returns `FlowIssue[]` and outlines the offending nodes in red until the next edit. Checks: missing/extra start, missing end, unreachable nodes, dead ends, end nodes with outgoing links, decisions with fewer than two branches or unlabeled branches. Also available as the pure function `validateFlowchart(data)`.
 
+- **Run mode**: walks the chart node by node from the start node (kind `start`), highlighting the path. `runStart()`, `runStep(choice?)` and `runStop()` on the ref; `onRunChange(state)` reports each move. `state` is `{ status, node, choices, path }`, where `node` includes its `data`, so you can trigger your own logic per node. At a fork (`status: 'waiting'`) pass a branch's target id or label to `runStep`. Editing the chart ends the run. Also available without a canvas as `new FlowRunner(data)` with `start()`, `step(choice?)`, `reset()` and `state`.
+
+```tsx
+<FlowChart ref={ref} data={data} onRunChange={s => s.node && perform(s.node.data)} />
+// ref.current.runStart(); ref.current.runStep('Yes');
+```
+
 Known limitation: links are straight lines, so a link that skips layers can run through nodes in between.
 
 ## Generating graphs with AI

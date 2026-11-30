@@ -14,7 +14,7 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - `core/` – DOM-free: `types.ts`, `graph.ts` (`Graph`, `nodeToData`/`linkToData`, JSON deep-clones `data`), `format.ts` (text format), `viewport.ts`.
 - `canvas/` – shared by both flavours: `editor.ts` (abstract `Editor`, `NodeShape` strategy with `size/hit/boundary`; overridable hooks `relayout`, `dragStart`, `dragTo`, `doubleClick`, `nodeDoubleClick`, `keyDown`; events `change`, `selection`, `nodeclick`), `renderer.ts` (abstract; draws links, subclasses draw nodes), `interaction.ts` (mouse/keyboard), `view.ts` (`mountView`).
 - `force/` – `ForceEditor`, circle shape, `ForceRenderer`, `ForceGraph.tsx`.
-- `flowchart/` – `FlowEditor`, `flowShape` (box/diamond/pill/parallelogram), `FlowRenderer`, `layout.ts` (layered, `TB`/`LR`), `validate.ts`, `FlowChart.tsx`.
+- `flowchart/` – `FlowEditor`, `flowShape` (box/diamond/pill/parallelogram), `FlowRenderer`, `layout.ts` (layered, `TB`/`LR`), `validate.ts`, `run.ts` (pure `FlowRunner`; `FlowEditor` wraps it with `runStart/runStep/runStop/onRun` and the renderer highlights the path), `FlowChart.tsx`.
 - `react/shared.tsx` – `useGraphView`, `graphHandle`, `GraphCanvas`, `GraphProps`.
 - `common.ts` is the shared public API, re-exported by `force/index.ts` and `flowchart/index.ts`; `src/index.ts` re-exports both.
 - Entry points: `.`, `./force`, `./flowchart` (see `vite.lib.config.ts` and the `package.json` exports map). Keep chunks separate: flowchart must not pull in physics, force must not pull in layout. Add new public exports to `common.ts` or the flavour's `index.ts`.
@@ -35,7 +35,7 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - Start long-running servers with the bash tool in async mode; backgrounding with `( ... &)` in a sync call gets killed.
 
 ## Roadmap ideas (agreed with the user, not started)
-Edge routing for long flowchart links, typed node/edge presets, undo/redo, run/step mode, Mermaid/DOT export, curved edges for opposite arrows, possibly a Tauri/Electron executable.
+Edge routing for long flowchart links, typed node/edge presets, undo/redo, Mermaid/DOT export, curved edges for opposite arrows, possibly a Tauri/Electron executable.
 
 ## Docs
 Update `README.md` (API/props tables) whenever the public API changes.

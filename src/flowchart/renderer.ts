@@ -12,6 +12,13 @@ export class FlowRenderer extends Renderer {
 
   protected override drawLink(editor: Editor, l: GraphLink, focus: GraphNode | null): void {
     super.drawLink(editor, l, focus);
+    const path = (editor as FlowEditor).runner?.state.path;
+    if (path && path.some((id, i) => i && ((path[i - 1] === l.s.id && id === l.t.id) || (!l.directed && path[i - 1] === l.t.id && id === l.s.id)))) {
+      const a = editor.shape.boundary(l.s, l.t.x, l.t.y), b = editor.shape.boundary(l.t, l.s.x, l.s.y);
+      this.ctx.strokeStyle = '#7be08c';
+      this.ctx.lineWidth = 3;
+      this.ctx.beginPath(); this.ctx.moveTo(a.x, a.y); this.ctx.lineTo(b.x, b.y); this.ctx.stroke();
+    }
     if (!l.label) return;
     const { ctx } = this;
     const a = editor.shape.boundary(l.s, l.t.x, l.t.y);
@@ -32,6 +39,8 @@ export class FlowRenderer extends Renderer {
     const { ctx } = this;
     const { graph, selected } = editor;
     const flagged = (editor as FlowEditor).flagged;
+    const run = (editor as FlowEditor).runner?.state;
+    const visited = new Set(run?.path);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of graph.nodes) {
@@ -42,6 +51,12 @@ export class FlowRenderer extends Renderer {
       ctx.fill();
       if (n === selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
       if (flagged?.has(n.id)) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]); }
+      if (run && visited.has(n.id)) {
+        const current = n.id === run.node?.id;
+        ctx.strokeStyle = current ? '#ffd166' : '#7be08c';
+        ctx.lineWidth = current ? 4 : 2;
+        ctx.stroke();
+      }
       ctx.font = FLOW_FONT;
       ctx.fillStyle = '#14161c';
       ctx.fillText(n.label, n.x, n.y + 1);

@@ -1,5 +1,6 @@
-import { forwardRef, useEffect, useImperativeHandle } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared';
+import type { RunState } from './run';
 import type { FlowDirection } from './layout';
 import type { FlowIssue } from './validate';
 import { mountFlowchart } from './view';
@@ -7,6 +8,8 @@ import { mountFlowchart } from './view';
 export interface FlowChartProps extends GraphProps {
   /** Dragged nodes snap to this grid size; 0 turns snapping off. Default 10. */
   grid?: number;
+  /** Called when a run starts, steps or stops (see `run` on the ref). Gives the current node with its `data`. */
+  onRunChange?: (state: RunState) => void;
 }
 
 export interface FlowChartHandle extends GraphHandle {
@@ -17,14 +20,23 @@ export interface FlowChartHandle extends GraphHandle {
   /** Checks the chart for problems and highlights the offending nodes until the next edit. */
   validate(): FlowIssue[];
   clearIssues(): void;
+  /** Starts a run at the start node, highlighting the path walked. Any edit ends it. */
+  runStart(): RunState;
+  /** Moves the run one node on (starting it if needed). At a fork pass the target id or link label to pick a branch. */
+  runStep(choice?: string | number): RunState;
+  runStop(): RunState;
 }
 
 /** Flowchart: no physics, nodes stay where placed; shaped boxes, labelled links, snapping, auto-layout, validation. */
 export const FlowChart = forwardRef<FlowChartHandle, FlowChartProps>(function FlowChart(
-  { grid = 10, directed = true, className, style, ...props },
+  { grid = 10, directed = true, onRunChange, className, style, ...props },
   ref,
 ) {
   const { canvasRef, viewRef } = useGraphView(mountFlowchart, { ...props, directed });
+
+  const onRun = useRef(onRunChange);
+  onRun.current = onRunChange;
+  useEffect(() => viewRef.current?.editor.onRun(s => onRun.current?.(s)), [viewRef]);
 
   useEffect(() => {
     if (viewRef.current) viewRef.current.editor.grid = grid;
@@ -38,6 +50,9 @@ export const FlowChart = forwardRef<FlowChartHandle, FlowChartProps>(function Fl
       cycleKind: () => editor().cycleKind(),
       validate: () => editor().validate(),
       clearIssues: () => editor().clearIssues(),
+      runStart: () => editor().runStart(),
+      runStep: choice => editor().runStep(choice),
+      runStop: () => editor().runStop(),
     };
   }, [viewRef]);
 

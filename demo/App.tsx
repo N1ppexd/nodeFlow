@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   FlowChart, ForceGraph, randomGraphData, DEFAULT_FORCES,
-  type FlowChartHandle, type FlowIssue, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection,
+  type FlowChartHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection,
 } from '../src';
 
 type Mode = 'force' | 'flowchart';
@@ -65,6 +65,8 @@ export function App() {
   const [popupOn, setPopupOn] = useState(true);
   const [popup, setPopup] = useState<{ id: NodeId; x: number; y: number } | null>(null);
   const [issues, setIssues] = useState<FlowIssue[] | null>(null);
+  const [run, setRun] = useState<RunState | null>(null);
+  const [playing, setPlaying] = useState(false);
   const [dataText, setDataText] = useState('');
   const [dataError, setDataError] = useState<string | null>(null);
 
@@ -82,10 +84,20 @@ export function App() {
         : current);
     }
     setIssues(null);
+    setRun(null);
+    setPlaying(false);
     setSelection({ node: null, link: null });
     setPopup(null);
     setMode(next);
   };
+
+  // Auto-play walks the chart until it ends or reaches a fork, where the user chooses a branch
+  useEffect(() => {
+    if (!playing) return;
+    if (!run || run.status === 'waiting' || run.status === 'done' || run.status === 'stuck') { setPlaying(false); return; }
+    const t = setTimeout(() => flow.current?.runStep(), 800);
+    return () => clearTimeout(t);
+  }, [playing, run]);
 
   const nodeDataJson = selection.node?.data ? JSON.stringify(selection.node.data, null, 2) : '';
   useEffect(() => {
@@ -149,7 +161,8 @@ export function App() {
       {mode === 'force' ? (
         <ForceGraph ref={force} {...shared} forces={forces} directed={directed} />
       ) : (
-        <FlowChart ref={flow} {...shared} grid={grid} directed={directed} />
+        <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
+          onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
       )}
 
       <aside className="panel">
@@ -196,6 +209,40 @@ export function App() {
               </>
             )}
           </Section>
+
+          {mode === 'flowchart' && (
+            <Section title="Run">
+              <div className="grid-2">
+                <button className="btn btn--primary" onClick={() => flow.current?.runStart()}>{run ? 'Restart' : 'Start'}</button>
+                <button className="btn" onClick={() => { setPlaying(false); flow.current?.runStop(); }} disabled={!run}>Stop</button>
+                <button className="btn" onClick={() => flow.current?.runStep()}
+                  disabled={run?.status === 'waiting' || run?.status === 'done' || run?.status === 'stuck'}>Step</button>
+                <button className="btn" onClick={() => { if (!run) flow.current?.runStart(); setPlaying(p => !p); }}>
+                  {playing ? 'Pause' : 'Play'}
+                </button>
+              </div>
+              {run && (
+                <>
+                  <p className="hint-text">
+                    {run.status === 'done' ? 'Finished at ' : run.status === 'stuck' ? 'Stuck at ' : 'At '}
+                    <strong>{run.node?.label}</strong>
+                    {run.status === 'waiting' && ' — choose a branch:'}
+                  </p>
+                  {run.status === 'waiting' && (
+                    <div className="choices">
+                      {run.choices.map((c, i) => (
+                        <button key={i} className="btn" onClick={() => flow.current?.runStep(c.to)}>
+                          {c.label || String(c.to)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {run.node?.data && <pre className="run-data">{JSON.stringify(run.node.data, null, 2)}</pre>}
+                  <p className="hint-text">{run.path.length} steps</p>
+                </>
+              )}
+            </Section>
+          )}
 
           <Section title="Selected">
             {selection.node ? (
