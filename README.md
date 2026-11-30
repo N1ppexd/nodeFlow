@@ -15,6 +15,11 @@ npm run build:demo   # static demo -> dist-demo/
 npm run typecheck
 ```
 
+The demo is deployed to GitHub Pages on pushes to `main` and can also be deployed
+manually via the **Deploy demo to GitHub Pages** Actions workflow. In repository
+settings under **Pages > Build and deployment**, select **GitHub Actions** as
+the source. The workflow builds with relative asset paths for project Pages URLs.
+
 ## Entry points
 
 | Import | Contains |
