@@ -3,6 +3,8 @@ export { Editor } from './canvas/editor';
 export type { EditorEvents, NodePatch, NodeShape } from './canvas/editor';
 export type { GraphView } from './canvas/view';
 export { randomGraphData } from './core/graph';
+export { GRAPH_FORMAT_PROMPT, cleanAIText, loadFromAIText } from './core/ai';
+export type { AIGraphResult } from './core/ai';
 export { graphToText, parseDefinition, parseText } from './core/format';
 export type { GraphData, LinkData, NodeData, NodeId, Selection } from './core/types';
 export type { GraphHandle, GraphProps } from './react/shared';

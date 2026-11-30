@@ -120,6 +120,19 @@ A -> B | Yes      # link label
 
 Known limitation: links are straight lines, so a link that skips layers can run through nodes in between.
 
+## Generating graphs with AI
+
+1. Put `GRAPH_FORMAT_PROMPT` (the syntax rules plus an example) in your system prompt.
+2. Parse the reply with `loadFromAIText(reply)`. It never throws, and it strips code fences, bullets and `-->` / `=>` / `→` arrows. It returns `{ data, warnings }`.
+3. Pass `data` to a graph component. If `warnings` isn't empty (or `validateFlowchart(data)` finds issues), send those messages back to the model and ask it to fix its output.
+
+```ts
+import { GRAPH_FORMAT_PROMPT, loadFromAIText } from 'force-node-graph/flowchart';
+const { data, warnings } = loadFromAIText(modelReply);
+```
+
+`parseText(text, warnings?)` also accepts an array, which collects problems instead of throwing on bad JSON.
+
 ## Controls
 
 Shift+drag node to node adds an edge; click an edge or node (canvas focused) and press Delete to remove;

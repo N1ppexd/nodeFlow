@@ -9,7 +9,7 @@ const LINK_SEP = /\s*(<->|->|<-|--|-|,)\s*/;
  *   A @ x,y          fixed position        A: Title text
  *   A :: decision    node kind             A = {"hp": 10}   JSON data attached to the node
  */
-export function parseText(text: string): GraphData {
+export function parseText(text: string, warnings?: string[]): GraphData {
   const nodes = new Map<string, NodeData>();
   const links: GraphData['links'] = [];
   const get = (id: string) => {
@@ -24,7 +24,9 @@ export function parseText(text: string): GraphData {
       try {
         get(m[1].trim()).data = JSON.parse(m[2]);
       } catch {
-        throw new Error(`Invalid JSON for node "${m[1].trim()}": ${m[2]}`);
+        const msg = `Invalid JSON for node "${m[1].trim()}": ${m[2]}`;
+        if (!warnings) throw new Error(msg);
+        warnings.push(msg);
       }
       continue;
     }
@@ -47,6 +49,7 @@ export function parseText(text: string): GraphData {
       for (let i = 0; i < tokens.length; i += 2) {
         const a = tokens[i], sep = tokens[i + 1], b = tokens[i + 2];
         if (a) get(a);
+        if (sep && (!a || !b)) warnings?.push(`Link is missing a node: "${raw.trim()}"`);
         if (!sep || !a || !b) continue;
         get(b);
         const last = i + 2 >= tokens.length - 1;
