@@ -1,0 +1,124 @@
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import type { Editor, NodePatch } from '../canvas/editor';
+import type { GraphView } from '../canvas/view';
+import { graphToText, parseDefinition } from '../core/format';
+import type { GraphData, NodeData, NodeId, Selection } from '../core/types';
+
+/** Props shared by every graph component. */
+export interface GraphProps {
+  /** Graph to display. Reloaded (layout restarts) whenever the object identity changes. */
+  data?: GraphData;
+  /** New links created in the editor get arrows. Per-link: `directed: true` in the data. */
+  directed?: boolean;
+  /** Disables adding, removing and renaming. Nodes can still be dragged. */
+  readOnly?: boolean;
+  /** Called after an edit (add/remove node or link, rename, node data, pin). Receives the new graph. */
+  onChange?: (data: GraphData) => void;
+  onSelectionChange?: (selection: Selection) => void;
+  /**
+   * A node was clicked (not dragged). Gives the full node, `data` included, and the click position in
+   * pixels relative to the graph's top-left corner, e.g. for placing a popup. Nothing happens unless you set this.
+   */
+  onNodeClick?: (node: NodeData, position: { x: number; y: number }) => void;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/** Methods available on a component's ref. */
+export interface GraphHandle {
+  load(data: GraphData): void;
+  /** Loads JSON or the text format ("A - B", "A @ 0,0", ...). Throws if the input is invalid. */
+  loadText(text: string): void;
+  getData(): GraphData;
+  toText(): string;
+  /** Adds a node, linked to the selected node if there is one. */
+  addNode(): void;
+  deleteSelected(): void;
+  /** Changes a node's title, kind or data; fields left out of the patch are unchanged. */
+  updateNode(id: NodeId, patch: NodePatch): void;
+  /** Renames the selected node; prompts when no label is given. */
+  renameSelected(label?: string): void;
+  /** Sets the text on the selected link; prompts when no label is given. */
+  labelSelectedEdge(label?: string): void;
+  /** Turns the arrow on the selected link on or off. */
+  toggleDirected(): void;
+  /** Flips the selected link's direction (and makes it directed). */
+  reverseSelectedEdge(): void;
+  /** Zooms and pans so the whole graph is visible. */
+  fitView(): void;
+}
+
+/** Mounts the view into a canvas and keeps the editor in sync with the common props. */
+export function useGraphView<E extends Editor>(
+  mount: (canvas: HTMLCanvasElement) => GraphView<E>,
+  { data, directed, readOnly = false, onChange, onSelectionChange, onNodeClick }: GraphProps & { directed: boolean },
+) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewRef = useRef<GraphView<E> | null>(null);
+  const callbacks = useRef({ onChange, onSelectionChange, onNodeClick });
+  callbacks.current = { onChange, onSelectionChange, onNodeClick };
+  // Last graph we reported via onChange; passing it straight back as `data` must not reset the layout.
+  const lastEmitted = useRef<GraphData | null>(null);
+
+  useEffect(() => {
+    const view = mount(canvasRef.current!);
+    viewRef.current = view;
+    lastEmitted.current = null;
+    const offChange = view.editor.on('change', d => {
+      lastEmitted.current = d;
+      callbacks.current.onChange?.(d);
+    });
+    const offSelection = view.editor.on('selection', s => callbacks.current.onSelectionChange?.(s));
+    const offClick = view.editor.on('nodeclick', ({ node, x, y }) => callbacks.current.onNodeClick?.(node, { x, y }));
+    return () => {
+      offChange(); offSelection(); offClick();
+      view.destroy();
+      viewRef.current = null;
+    };
+    // The view is created once per component instance
+  }, []);
+
+  useEffect(() => {
+    if (data && data !== lastEmitted.current) viewRef.current?.editor.loadGraph(data);
+  }, [data]);
+
+  useEffect(() => {
+    if (viewRef.current) viewRef.current.editor.readOnly = readOnly;
+  }, [readOnly]);
+
+  useEffect(() => {
+    if (viewRef.current) viewRef.current.editor.defaultDirected = directed;
+  }, [directed]);
+
+  return { canvasRef, viewRef };
+}
+
+export function graphHandle(editor: () => Editor): GraphHandle {
+  return {
+    load: d => editor().loadGraph(d),
+    loadText: text => editor().loadGraph(parseDefinition(text)),
+    getData: () => editor().graph.toData(),
+    toText: () => graphToText(editor().graph.toData()),
+    addNode: () => {
+      const e = editor(), c = e.viewport.toWorld(e.viewport.width / 2, e.viewport.height / 2);
+      e.addNode({ x: c.x + (Math.random() - .5) * 60, y: c.y + (Math.random() - .5) * 60 });
+    },
+    deleteSelected: () => editor().deleteSelected(),
+    updateNode: (id, patch) => editor().updateNode(id, patch),
+    renameSelected: label => editor().renameSelected(label),
+    labelSelectedEdge: label => editor().labelSelectedEdge(label),
+    toggleDirected: () => editor().toggleDirected(),
+    reverseSelectedEdge: () => editor().reverseSelectedEdge(),
+    fitView: () => editor().fitView(),
+  };
+}
+
+export function GraphCanvas({ canvasRef, className, style }: {
+  canvasRef: RefObject<HTMLCanvasElement | null>; className?: string; style?: CSSProperties;
+}) {
+  return (
+    <div className={className} style={{ position: 'relative', width: '100%', height: '100%', background: '#14161c', ...style }}>
+      <canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', cursor: 'grab' }} />
+    </div>
+  );
+}

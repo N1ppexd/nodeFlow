@@ -1,0 +1,56 @@
+export type NodeId = string | number;
+
+export interface NodeData {
+  id: NodeId;
+  /** The node's title. Defaults to the id. */
+  label?: string;
+  group?: number;
+  /** Free-form type tag (e.g. "start", "decision", "npc"). Flowcharts draw known kinds with their own shape. */
+  kind?: string;
+  /** Any JSON-serialisable payload attached to the node. */
+  data?: Record<string, unknown>;
+  x?: number;
+  y?: number;
+  pinned?: boolean;
+}
+
+export interface LinkData {
+  source: NodeId;
+  target: NodeId;
+  /** Draws an arrow from source to target. Default: false. */
+  directed?: boolean;
+  /** Text on the link (drawn by flowcharts, e.g. "Yes" / "No"). */
+  label?: string;
+}
+
+export interface GraphData {
+  nodes: NodeData[];
+  links: LinkData[];
+}
+
+/** Internal node with simulation state. */
+export interface GraphNode {
+  id: NodeId;
+  label: string;
+  group: number;
+  kind?: string;
+  data?: Record<string, unknown>;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  deg: number;
+  pinned: boolean;
+}
+
+export interface GraphLink {
+  s: GraphNode;
+  t: GraphNode;
+  directed: boolean;
+  label?: string;
+}
+
+export interface Selection {
+  node: NodeData | null;
+  link: LinkData | null;
+}

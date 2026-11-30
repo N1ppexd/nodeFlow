@@ -1,0 +1,243 @@
+import { Graph, linkToData, nodeToData } from '../core/graph';
+import type { GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
+import { Viewport } from '../core/viewport';
+
+/** Geometry of a node: used for hit-testing, fitting the view and finding where links meet it. */
+export interface NodeShape {
+  size(n: GraphNode): { w: number; h: number };
+  hit(n: GraphNode, x: number, y: number): boolean;
+  /** Point on the node's border in the direction of (tx, ty). */
+  boundary(n: GraphNode, tx: number, ty: number): { x: number; y: number };
+}
+
+export interface EditorEvents {
+  /** Graph structure or node metadata changed through an edit (not on layout movement or loadGraph). */
+  change: GraphData;
+  selection: Selection;
+  /** A node was clicked (pressed and released without dragging). x/y are canvas pixel coordinates. */
+  nodeclick: { node: NodeData; x: number; y: number };
+}
+
+/** Fields of a node that can be edited after creation. `null` clears kind or data. */
+export interface NodePatch {
+  label?: string;
+  kind?: string | null;
+  data?: Record<string, unknown> | null;
+}
+
+/**
+ * Editor state shared by every graph flavour: graph, selection, and the actions that change them.
+ * Subclasses (ForceEditor, FlowEditor) supply the node shape and the behaviour that differs.
+ */
+export abstract class Editor {
+  readonly graph = new Graph();
+  readonly viewport = new Viewport();
+  abstract readonly shape: NodeShape;
+
+  selected: GraphNode | null = null;
+  selectedEdge: GraphLink | null = null;
+  hover: GraphNode | null = null;
+  drag: GraphNode | null = null;
+  linking: GraphNode | null = null;
+  mouse = { x: 0, y: 0 };
+  /** Disables editing (adding/removing/renaming); dragging nodes still works. */
+  readOnly = false;
+  /** Whether links created by the user (shift-drag, add node) have arrows. */
+  defaultDirected = false;
+  /** Asks for a line of text; return null to cancel. Replace to use your own dialog. */
+  promptText: (message: string, current: string) => string | null = (message, current) => window.prompt(message, current);
+
+  private listeners: { [K in keyof EditorEvents]: Set<(payload: EditorEvents[K]) => void> } = {
+    change: new Set(), selection: new Set(), nodeclick: new Set(),
+  };
+
+  on<K extends keyof EditorEvents>(event: K, fn: (payload: EditorEvents[K]) => void): () => void {
+    this.listeners[event].add(fn);
+    return () => { this.listeners[event].delete(fn); };
+  }
+
+  protected emit<K extends keyof EditorEvents>(event: K, payload: EditorEvents[K]): void {
+    this.listeners[event].forEach(fn => fn(payload));
+  }
+
+  protected emitChange(): void {
+    this.emit('change', this.graph.toData());
+  }
+
+  /** Called after the graph structure changed; subclasses restart their layout here. */
+  protected relayout(_strength: number): void {}
+
+  getSelection(): Selection {
+    return {
+      node: this.selected ? nodeToData(this.selected) : null,
+      link: this.selectedEdge ? linkToData(this.selectedEdge) : null,
+    };
+  }
+
+  select(node: GraphNode | null, edge: GraphLink | null = null): void {
+    if (node === this.selected && edge === this.selectedEdge) return;
+    this.selected = node;
+    this.selectedEdge = edge;
+    this.emit('selection', this.getSelection());
+  }
+
+  loadGraph(data: GraphData): void {
+    this.graph.setData(data);
+    this.hover = null;
+    this.select(null);
+    this.viewport.centerOrigin();
+    this.relayout(1);
+  }
+
+  /** Zooms and pans so the whole graph is visible. */
+  fitView(padding = 60): void {
+    const v = this.viewport;
+    if (!this.graph.nodes.length || !v.width) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of this.graph.nodes) {
+      const { w, h } = this.shape.size(n);
+      minX = Math.min(minX, n.x - w / 2); maxX = Math.max(maxX, n.x + w / 2);
+      minY = Math.min(minY, n.y - h / 2); maxY = Math.max(maxY, n.y + h / 2);
+    }
+    const fit = Math.min((v.width - 2 * padding) / (maxX - minX), (v.height - 2 * padding) / (maxY - minY));
+    v.k = Math.min(1.5, Math.max(.1, fit));
+    v.x = v.width / 2 - (minX + maxX) / 2 * v.k;
+    v.y = v.height / 2 - (minY + maxY) / 2 * v.k;
+  }
+
+  // ---- Editing ----
+
+  addNode(pos: { x: number; y: number }): void {
+    if (this.readOnly) return;
+    this.graph.addNode(pos, this.selected, this.defaultDirected);
+    this.relayout(1);
+    this.emitChange();
+  }
+
+  addLink(a: GraphNode, b: GraphNode): void {
+    if (this.readOnly || !this.graph.addLink(a, b, this.defaultDirected)) return;
+    this.relayout(1);
+    this.emitChange();
+  }
+
+  /** Changes a node's title, kind or data. Fields left out of the patch are unchanged. */
+  updateNode(id: NodeId, patch: NodePatch): void {
+    const node = this.graph.nodes.find(n => n.id === id);
+    if (this.readOnly || !node) return;
+    if (patch.label !== undefined) node.label = patch.label;
+    if (patch.kind !== undefined) node.kind = patch.kind ?? undefined;
+    if (patch.data !== undefined) node.data = patch.data ? JSON.parse(JSON.stringify(patch.data)) : undefined;
+    if (node === this.selected) this.emit('selection', this.getSelection());
+    this.emitChange();
+  }
+
+  /** Renames the selected node; asks via promptText when no label is given. */
+  renameSelected(label?: string): void {
+    if (this.readOnly || !this.selected) return;
+    const next = label ?? this.promptText('Title:', this.selected.label);
+    if (next !== null) this.updateNode(this.selected.id, { label: next });
+  }
+
+  /** Sets the text on the selected link; asks via promptText when no label is given. Empty clears it. */
+  labelSelectedEdge(label?: string): void {
+    const l = this.selectedEdge;
+    if (this.readOnly || !l) return;
+    const next = label ?? this.promptText('Link label:', l.label ?? '');
+    if (next === null) return;
+    l.label = next || undefined;
+    this.afterLinkEdit();
+  }
+
+  /** Turns the arrow on the selected link on or off. */
+  toggleDirected(): void {
+    const l = this.selectedEdge;
+    if (this.readOnly || !l) return;
+    l.directed = !l.directed;
+    this.afterLinkEdit();
+  }
+
+  /** Flips the selected link so it points the other way (and makes it directed). */
+  reverseSelectedEdge(): void {
+    const l = this.selectedEdge;
+    if (this.readOnly || !l) return;
+    [l.s, l.t] = [l.t, l.s];
+    l.directed = true;
+    this.afterLinkEdit();
+  }
+
+  private afterLinkEdit(): void {
+    this.emit('selection', this.getSelection());
+    this.emitChange();
+  }
+
+  deleteSelected(): void {
+    if (this.readOnly) return;
+    if (this.selectedEdge) {
+      this.graph.removeLink(this.selectedEdge);
+      this.select(null);
+    } else if (this.selected) {
+      this.graph.removeNode(this.selected);
+      this.hover = null;
+      this.select(null);
+    } else return;
+    this.relayout(.5);
+    this.emitChange();
+  }
+
+  // ---- Pointer and keyboard behaviour; subclasses override what differs ----
+
+  /** A node was grabbed. */
+  dragStart(_node: GraphNode): void {}
+
+  /** A node was clicked without being dragged; reports it to `nodeclick` listeners. */
+  clickNode(node: GraphNode, x: number, y: number): void {
+    this.emit('nodeclick', { node: nodeToData(node), x, y });
+  }
+
+  /** The grabbed node moved to a world position. */
+  dragTo(node: GraphNode, x: number, y: number): void {
+    node.x = x; node.y = y;
+  }
+
+  /** Double-click at a screen position: by default adds a node on empty space. */
+  doubleClick(sx: number, sy: number): void {
+    if (this.readOnly) return;
+    const n = this.pickNode(sx, sy);
+    if (n) this.nodeDoubleClick(n);
+    else this.addNode(this.viewport.toWorld(sx, sy));
+  }
+
+  protected nodeDoubleClick(_node: GraphNode): void {}
+
+  /** Returns true when the key was handled. */
+  keyDown(key: string): boolean {
+    switch (key) {
+      case 'Delete': case 'Backspace': this.deleteSelected(); return true;
+      case 'F2': this.renameSelected(); return true;
+      case 'd': case 'D': this.toggleDirected(); return true;
+      case 'r': case 'R': this.reverseSelectedEdge(); return true;
+      default: return false;
+    }
+  }
+
+  // ---- Picking ----
+
+  pickNode(sx: number, sy: number): GraphNode | null {
+    const w = this.viewport.toWorld(sx, sy);
+    const nodes = this.graph.nodes;
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      if (this.shape.hit(nodes[i], w.x, w.y)) return nodes[i];
+    }
+    return null;
+  }
+
+  pickEdge(sx: number, sy: number): GraphLink | null {
+    const w = this.viewport.toWorld(sx, sy), tol = 6 / this.viewport.k;
+    for (const l of this.graph.links) {
+      const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((w.x - l.s.x) * dx + (w.y - l.s.y) * dy) / len2));
+      if (Math.hypot(l.s.x + t * dx - w.x, l.s.y + t * dy - w.y) <= tol) return l;
+    }
+    return null;
+  }
+}

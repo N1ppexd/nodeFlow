@@ -1,0 +1,110 @@
+import type { GraphData, GraphLink, GraphNode, LinkData, NodeData } from './types';
+
+/** Deep copy of a JSON-serialisable value, so callers never share mutable state with the graph. */
+const cloneData = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+export function nodeToData(n: GraphNode): NodeData {
+  const d: NodeData = { id: n.id, label: n.label, group: n.group, x: Math.round(n.x), y: Math.round(n.y), pinned: n.pinned };
+  if (n.kind) d.kind = n.kind;
+  if (n.data) d.data = cloneData(n.data);
+  return d;
+}
+
+export function linkToData(l: GraphLink): LinkData {
+  const d: LinkData = { source: l.s.id, target: l.t.id };
+  if (l.directed) d.directed = true;
+  if (l.label) d.label = l.label;
+  return d;
+}
+
+/** Graph model: nodes, links and the operations that keep them consistent. */
+export class Graph {
+  nodes: GraphNode[] = [];
+  links: GraphLink[] = [];
+
+  setData(data: GraphData): void {
+    const byId = new Map<GraphNode['id'], GraphNode>();
+    this.nodes = data.nodes.map(n => {
+      const node: GraphNode = {
+        id: n.id,
+        label: n.label ?? String(n.id),
+        group: n.group ?? 0,
+        kind: n.kind,
+        data: n.data ? cloneData(n.data) : undefined,
+        x: n.x ?? (Math.random() - .5) * 200,
+        y: n.y ?? (Math.random() - .5) * 200,
+        vx: 0, vy: 0, deg: 0,
+        pinned: n.pinned ?? (n.x != null && n.y != null),
+      };
+      byId.set(node.id, node);
+      return node;
+    });
+    this.links = [];
+    for (const l of data.links) {
+      const s = byId.get(l.source), t = byId.get(l.target);
+      const link = s && t ? this.addLink(s, t, !!l.directed) : null;
+      if (link && l.label) link.label = l.label;
+    }
+  }
+
+  toData(): GraphData {
+    return {
+      nodes: this.nodes.map(nodeToData),
+      links: this.links.map(linkToData),
+    };
+  }
+
+  addNode(pos: { x: number; y: number }, linkTo: GraphNode | null = null, directed = false): GraphNode {
+    const node: GraphNode = {
+      id: 'n' + Date.now() + Math.floor(Math.random() * 1000),
+      label: 'New', group: linkTo ? linkTo.group : 0,
+      x: pos.x, y: pos.y, vx: 0, vy: 0, deg: 0, pinned: false,
+    };
+    this.nodes.push(node);
+    if (linkTo) this.addLink(linkTo, node, directed);
+    return node;
+  }
+
+  /** Opposite directed links (A->B and B->A) may coexist; any other duplicate of a pair is rejected. */
+  addLink(a: GraphNode, b: GraphNode, directed = false): GraphLink | null {
+    if (a === b) return null;
+    const duplicate = this.links.some(l => {
+      const samePair = (l.s === a && l.t === b) || (l.s === b && l.t === a);
+      return samePair && (!directed || !l.directed || (l.s === a && l.t === b));
+    });
+    if (duplicate) return null;
+    const link: GraphLink = { s: a, t: b, directed };
+    this.links.push(link);
+    a.deg++; b.deg++;
+    return link;
+  }
+
+  removeLink(link: GraphLink): void {
+    this.links = this.links.filter(l => l !== link);
+    link.s.deg--; link.t.deg--;
+  }
+
+  removeNode(node: GraphNode): void {
+    this.links.filter(l => l.s === node || l.t === node).forEach(l => this.removeLink(l));
+    this.nodes = this.nodes.filter(n => n !== node);
+  }
+
+  neighborsOf(node: GraphNode): Set<GraphNode> {
+    const set = new Set([node]);
+    for (const l of this.links) {
+      if (l.s === node) set.add(l.t);
+      if (l.t === node) set.add(l.s);
+    }
+    return set;
+  }
+}
+
+export function randomGraphData(n = 40): GraphData {
+  const nodes: GraphData['nodes'] = [], links: GraphData['links'] = [];
+  for (let i = 0; i < n; i++) {
+    nodes.push({ id: i, label: 'N' + i, group: i % 5 });
+    if (i > 0) links.push({ source: i, target: Math.floor(Math.random() * i) });
+    if (Math.random() < .2 && i > 2) links.push({ source: i, target: Math.floor(Math.random() * i) });
+  }
+  return { nodes, links };
+}
