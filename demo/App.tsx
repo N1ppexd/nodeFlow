@@ -1,14 +1,41 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   FlowChart, ForceGraph, randomGraphData, DEFAULT_FORCES,
-  type FlowChartHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection,
+  type FlowChartHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection, type ContextMenuInfo,
 } from '../src';
 
+// To add another kind of graph: extend Mode, add an entry to TABS, and add its canvas to `views` in App.
 type Mode = 'force' | 'flowchart';
 
 const KINDS: [string, string][] = [['', 'Process'], ['start', 'Start'], ['end', 'End'], ['decision', 'Decision'], ['io', 'Input / output']];
 
 const DEFAULT_COUNT = 5;
+const NO_SELECTION: Selection = { node: null, link: null, nodes: [] };
+
+// Link weights are distances; node weights are costs for a traversal to play with
+const WEIGHTED_EXAMPLE = `S [0]
+A [2]
+B [3]
+S - A [7]
+S - B [2]
+A - B [3]
+A - C [1]
+B - D [5]
+C - T [4]
+D - T [2]
+C - D [6]`;
+
+// The Skip link jumps over the middle steps and has to bend around them
+const ROUTING_EXAMPLE = `Start :: start
+Start -> Load
+Load -> Check
+Check :: decision
+Check -> Save | Yes
+Check -> Fail | No
+Save -> Done
+Fail -> Done
+Done :: end
+Start -> Done | Skip`;
 
 function Section({ title, open = true, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
@@ -35,6 +62,11 @@ function Slider({ label, value, min, max, step = 1, format, onChange }: {
 
 const SHORTCUTS: [string, string][] = [
   ['Shift + drag', 'Link node to node'],
+  ['Right-click', 'Context menu (add, rename, delete...)'],
+  ['Ctrl + click', 'Add / remove node from selection'],
+  ['Ctrl + drag', 'Box-select nodes'],
+  ['Ctrl + A', 'Select all'],
+  ['Esc', 'Clear selection'],
   ['Delete', 'Remove selection'],
   ['F2', 'Rename node'],
   ['D', 'Toggle arrow'],
@@ -43,24 +75,42 @@ const SHORTCUTS: [string, string][] = [
   ['Drag', 'Move node / pan'],
   ['Double-click', 'Pin node (force) or rename (flowchart); add node on empty space'],
 ];
+const FORCE_SHORTCUTS: [string, string][] = [
+  ['W', 'Set weight of selected link / node'],
+];
 const FLOW_SHORTCUTS: [string, string][] = [
   ['K', 'Cycle node kind'],
   ['L', 'Label selected edge (or double-click it)'],
+];
+
+interface GraphTab {
+  id: Mode;
+  label: string;
+  shortcuts: [string, string][];
+}
+
+const TABS: GraphTab[] = [
+  { id: 'force', label: 'Node graph', shortcuts: [...SHORTCUTS, ...FORCE_SHORTCUTS] },
+  { id: 'flowchart', label: 'Flowchart', shortcuts: [...SHORTCUTS, ...FLOW_SHORTCUTS] },
 ];
 
 export function App() {
   const force = useRef<GraphHandle>(null);
   const flow = useRef<FlowChartHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [data, setData] = useState(() => randomGraphData(DEFAULT_COUNT));
+  // Each mode keeps its own graph for the session; switching modes doesn't carry data across
+  const [forceData, setForceData] = useState(() => randomGraphData(DEFAULT_COUNT));
+  const [flowData, setFlowData] = useState<GraphData>({ nodes: [], links: [] });
   const [forces, setForces] = useState(DEFAULT_FORCES);
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [definition, setDefinition] = useState('');
-  const [selection, setSelection] = useState<Selection>({ node: null, link: null });
+  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
+  const [menu, setMenu] = useState<ContextMenuInfo | null>(null);
   const [edits, setEdits] = useState(0);
   const [directed, setDirected] = useState(true);
   const [mode, setMode] = useState<Mode>('force');
   const [json, setJson] = useState<string | null>(null); // null = hidden
+  const [helpOpen, setHelpOpen] = useState(false);
   const [grid, setGrid] = useState(10);
   const [popupOn, setPopupOn] = useState(true);
   const [popup, setPopup] = useState<{ id: NodeId; x: number; y: number } | null>(null);
@@ -73,20 +123,19 @@ export function App() {
   // Whichever graph component is currently mounted
   const api = () => (mode === 'flowchart' ? flow.current : force.current);
 
-  // The two modes are separate components, so switching carries the graph across. Positions from the
-  // physics layout are dropped when entering flowchart mode, so FlowChart arranges the graph itself.
+  const data = mode === 'force' ? forceData : flowData;
+  const setData = mode === 'force' ? setForceData : setFlowData;
+
+  // The two modes are separate components, so the mode being left saves its graph and the other one restores its own.
   const switchMode = (next: Mode) => {
     if (next === mode) return;
     const current = api()?.getData();
-    if (current) {
-      setData(next === 'flowchart'
-        ? { ...current, nodes: current.nodes.map(({ x, y, pinned, ...node }) => node) }
-        : current);
-    }
+    if (current) setData(current);
     setIssues(null);
     setRun(null);
     setPlaying(false);
-    setSelection({ node: null, link: null });
+    setSelection(NO_SELECTION);
+    setMenu(null);
     setPopup(null);
     setMode(next);
   };
@@ -154,29 +203,81 @@ export function App() {
     },
     // The library only reports clicks; showing a popup is the app's choice
     onNodeClick: popupOn ? (node: NodeData, pos: { x: number; y: number }) => setPopup({ id: node.id, ...pos }) : undefined,
+    onContextMenu: (info: ContextMenuInfo) => { setPopup(null); setMenu(info); },
+  };
+
+  // Right-click menu: the actions that used to live in the Edit section
+  const menuItems = (m: ContextMenuInfo): ([string, () => void] | 'sep' | { title: string } | [string, () => void, 'danger'])[] => {
+    const h = api();
+    if (!h) return [];
+    if (selection.nodes.length > 1) {
+      return [{ title: `${selection.nodes.length} nodes` }, ['Select all', () => h.selectAll()],
+        'sep', [`Delete ${selection.nodes.length} nodes`, () => h.deleteSelected(), 'danger']];
+    }
+    if (m.node) {
+      return [
+        { title: m.node.label ?? String(m.node.id) },
+        ['Rename', () => h.renameSelected()],
+        ...(mode === 'force' ? [['Set weight', () => h.weightSelected()] as [string, () => void]] : []),
+        ['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })],
+        'sep', ['Delete node', () => h.deleteSelected(), 'danger'],
+      ];
+    }
+    if (m.link) {
+      return [
+        { title: `Link ${m.link.source} ${m.link.directed ? '→' : '–'} ${m.link.target}` },
+        ...(mode === 'flowchart' ? [['Label…', () => h.labelSelectedEdge()] as [string, () => void]] : []),
+        ...(mode === 'force' ? [['Set weight', () => h.weightSelected()] as [string, () => void]] : []),
+        ['Toggle arrow', () => h.toggleDirected()],
+        ['Reverse direction', () => h.reverseSelectedEdge()],
+        'sep', ['Delete link', () => h.deleteSelected(), 'danger'],
+      ];
+    }
+    return [['Add node here', () => h.addNodeAt(m.world)], ['Select all', () => h.selectAll()]];
+  };
+
+  const views: Record<Mode, ReactNode> = {
+    force: <ForceGraph ref={force} {...shared} forces={forces} directed={directed} />,
+    flowchart: (
+      <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
+        onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
+    ),
   };
 
   return (
     <>
-      {mode === 'force' ? (
-        <ForceGraph ref={force} {...shared} forces={forces} directed={directed} />
-      ) : (
-        <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
-          onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
+      {views[mode]}
+
+      <nav className="tabs segmented" role="tablist" aria-label="Graph type">
+        {TABS.map(t => (
+          <button key={t.id} role="tab" aria-selected={mode === t.id} className={mode === t.id ? 'is-active' : ''}
+            onClick={() => switchMode(t.id)}>{t.label}</button>
+        ))}
+      </nav>
+
+      <button className={`btn help-toggle${helpOpen ? ' is-active' : ''}`} aria-expanded={helpOpen}
+        onClick={() => setHelpOpen(o => !o)}>Shortcuts</button>
+      {helpOpen && (
+        <aside className="help">
+          <dl className="shortcuts">
+            {(TABS.find(t => t.id === mode)?.shortcuts ?? []).map(([key, what]) => (
+              <div key={key} className="shortcuts__row">
+                <dt><kbd>{key}</kbd></dt>
+                <dd>{what}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
       )}
 
       <aside className="panel">
         <header className="panel__header">
-          <h1 className="panel__title">Node Graph</h1>
+          <h1 className="panel__title">{TABS.find(t => t.id === mode)?.label}</h1>
           <span className="chip">{edits} edits</span>
         </header>
 
         <div className="panel__scroll">
-          <Section title="Mode">
-            <div className="segmented" role="group" aria-label="Mode">
-              <button className={mode === 'force' ? 'is-active' : ''} onClick={() => switchMode('force')}>Node graph</button>
-              <button className={mode === 'flowchart' ? 'is-active' : ''} onClick={() => switchMode('flowchart')}>Flowchart</button>
-            </div>
+          <Section title={mode === 'force' ? 'Physics' : 'Layout'}>
             {mode === 'force' ? (
               <>
                 <Slider label="Repulsion" value={forces.repel} min={0} max={3000} onChange={setForce('repel')} />
@@ -244,13 +345,25 @@ export function App() {
             </Section>
           )}
 
-          <Section title="Selected">
-            {selection.node ? (
+          {(selection.node || selection.link) && (
+          <Section title={selection.nodes.length > 1 ? `Selected (${selection.nodes.length} nodes)` : 'Selected'}>
+            {selection.nodes.length > 1 ? (
+              <>
+                <p className="hint-text">{selection.nodes.map(n => n.label ?? n.id).join(', ')}</p>
+                <button className="btn btn--danger" onClick={() => api()?.deleteSelected()}>Delete {selection.nodes.length} nodes</button>
+              </>
+            ) : selection.node ? (
               <>
                 <label className="field-label">Title
                   <input className="field" value={selection.node.label ?? ''}
                     onChange={e => api()?.updateNode(selection.node!.id, { label: e.target.value })} />
                 </label>
+                {mode === 'force' && (
+                  <label className="field-label">Weight
+                    <input className="field" type="number" step="any" value={selection.node.weight ?? ''} placeholder="none"
+                      onChange={e => api()?.updateNode(selection.node!.id, { weight: e.target.value === '' ? null : +e.target.value })} />
+                  </label>
+                )}
                 {mode === 'flowchart' && (
                   <label className="field-label">Kind
                     <select className="field" value={KINDS.some(([k]) => k === (selection.node!.kind ?? '')) ? selection.node.kind ?? '' : ''}
@@ -268,25 +381,26 @@ export function App() {
                 <button className="btn btn--primary" onClick={applyNodeData}>Apply data</button>
               </>
             ) : selection.link ? (
-              mode === 'flowchart' ? (
-                <label className="field-label">Link label
-                  <input className="field" value={selection.link.label ?? ''} placeholder="e.g. Yes"
-                    onChange={e => api()?.labelSelectedEdge(e.target.value)} />
-                </label>
-              ) : <p className="hint-text">Link {selection.link.source} {selection.link.directed ? '→' : '–'} {selection.link.target}</p>
-            ) : (
-              <p className="hint-text">Select a node or link to edit it.</p>
-            )}
+              <>
+                {mode === 'flowchart' && (
+                  <label className="field-label">Link label
+                    <input className="field" value={selection.link.label ?? ''} placeholder="e.g. Yes"
+                      onChange={e => api()?.labelSelectedEdge(e.target.value)} />
+                  </label>
+                )}
+                {mode === 'force' && (
+                  <label className="field-label">Link weight
+                    <input className="field" type="number" step="any" value={selection.link.weight ?? ''} placeholder="none"
+                      onChange={e => api()?.weightSelected(e.target.value === '' ? null : +e.target.value)} />
+                  </label>
+                )}
+                <p className="hint-text">Link {selection.link.source} {selection.link.directed ? '→' : '–'} {selection.link.target}</p>
+              </>
+            ) : null}
           </Section>
+          )}
 
-          <Section title="Edit">
-            <div className="grid-2">
-              <button className="btn btn--primary" onClick={() => api()?.addNode()}>Add node</button>
-              <button className="btn btn--danger" onClick={() => api()?.deleteSelected()}>Delete</button>
-              <button className="btn" onClick={() => api()?.renameSelected()}>Rename</button>
-              <button className="btn" onClick={() => api()?.toggleDirected()}>Toggle arrow</button>
-              <button className="btn" onClick={() => api()?.reverseSelectedEdge()}>Reverse edge</button>
-            </div>
+          <Section title="Options">
             <label className="switch">
               <input type="checkbox" checked={popupOn} onChange={e => { setPopupOn(e.target.checked); setPopup(null); }} />
               <span className="switch__track" />
@@ -305,6 +419,13 @@ export function App() {
                 onChange={e => setCount(+e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && generate()} />
               <button className="btn" onClick={generate}>Random graph</button>
+            </div>
+            <div className="grid-2">
+              {mode === 'force' ? (
+                <button className="btn" onClick={() => attempt(() => api()?.loadText(WEIGHTED_EXAMPLE), 'Could not parse')}>Weighted example</button>
+              ) : (
+                <button className="btn" onClick={() => attempt(() => api()?.loadText(ROUTING_EXAMPLE), 'Could not parse')}>Routing example</button>
+              )}
             </div>
           </Section>
 
@@ -332,17 +453,6 @@ export function App() {
               e.target.value = '';
             }} />
           </Section>
-
-          <Section title="Shortcuts" open={false}>
-            <dl className="shortcuts">
-              {(mode === 'flowchart' ? [...SHORTCUTS, ...FLOW_SHORTCUTS] : SHORTCUTS).map(([key, what]) => (
-                <div key={key} style={{ display: 'contents' }}>
-                  <dt><kbd>{key}</kbd></dt>
-                  <dd>{what}</dd>
-                </div>
-              ))}
-            </dl>
-          </Section>
         </div>
 
         <footer className="panel__footer">
@@ -350,11 +460,30 @@ export function App() {
         </footer>
       </aside>
 
+      {menu && (
+        <>
+          <div className="menu-backdrop" onMouseDown={() => setMenu(null)} onContextMenu={e => { e.preventDefault(); setMenu(null); }} />
+          <div className="menu" role="menu"
+            style={{ left: Math.min(menu.x, window.innerWidth - 190), top: Math.min(menu.y, window.innerHeight - 220) }}>
+            {menuItems(menu).map((item, i) => {
+              if (item === 'sep') return <div key={i} className="menu__sep" />;
+              if (!Array.isArray(item)) return <div key={i} className="menu__title">{item.title}</div>;
+              const [label, run, kind] = item;
+              return (
+                <button key={i} role="menuitem" className={`menu__item${kind ? ` menu__item--${kind}` : ''}`}
+                  onClick={() => { setMenu(null); run(); }}>{label}</button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
       {popupOn && popup && selection.node?.id === popup.id && (
         <div className="popup" style={{ left: Math.min(popup.x + 14, window.innerWidth - 300), top: Math.min(popup.y + 14, window.innerHeight - 240) }}>
           <div className="popup__head">
             <strong>{selection.node.label}</strong>
             {selection.node.kind && <span className="chip">{selection.node.kind}</span>}
+            {selection.node.weight !== undefined && <span className="chip">weight {selection.node.weight}</span>}
             <button className="btn btn--small" onClick={() => setPopup(null)} aria-label="Close">✕</button>
           </div>
           <pre>{selection.node.data ? JSON.stringify(selection.node.data, null, 2) : 'No data'}</pre>

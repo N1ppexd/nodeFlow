@@ -43,7 +43,36 @@ button, input, select, textarea { font: inherit; color: inherit; }
   overflow: hidden;
 }
 .panel { left: 12px; width: 272px; }
-.json-panel { right: 12px; width: 340px; }
+.json-panel { right: 12px; width: 340px; top: 56px; }
+
+/* ---------- Top tabs and shortcuts help ---------- */
+.tabs {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  box-shadow: 0 10px 30px #0008;
+  background: var(--surface);
+}
+.tabs button { padding: 5px 16px; }
+.help-toggle { position: fixed; top: 12px; right: 12px; z-index: 12; box-shadow: 0 10px 30px #0008; }
+.help-toggle.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.help {
+  position: fixed;
+  top: 56px;
+  right: 12px;
+  z-index: 15;
+  width: 320px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px #0008;
+}
+.shortcuts__row { display: contents; }
 
 .panel__header {
   display: flex;
@@ -245,6 +274,36 @@ select.field { cursor: pointer; }
 .popup__head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .popup__head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .popup pre { margin: 0; padding: 10px; overflow: auto; font: 12px/1.45 var(--mono); user-select: text; }
+
+/* ---------- Context menu ---------- */
+.menu-backdrop { position: fixed; inset: 0; z-index: 19; }
+.menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 170px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px #0008;
+}
+.menu__title { padding: 4px 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.menu__item {
+  padding: 6px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.menu__item:hover { background: var(--accent-soft); }
+.menu__item--danger { color: var(--danger); }
+.menu__item--danger:hover { background: var(--danger-soft); }
+.menu__sep { height: 1px; margin: 4px 0; background: var(--border); }
 
 .choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .run-data {

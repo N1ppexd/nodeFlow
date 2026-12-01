@@ -57,12 +57,13 @@ Props shared by both components:
 | `directed` | New links created in the editor get arrows. Default: `false` for `ForceGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data. |
 | `readOnly` | Disables add/remove/rename; dragging still works |
 | `onChange` | Called after an edit with the full `GraphData` |
-| `onSelectionChange` | `{ node, link }` of the current selection |
+| `onSelectionChange` | `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all) |
+| `onContextMenu` | `{ node, link, x, y, world }` on right-click. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`. |
 | `onNodeClick` | `(node, { x, y })` when a node is clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. Opt-in: nothing is shown unless you handle it (the demo shows a data popup this way). |
 
 Extra props: `ForceGraph` takes `forces` (`repel`, `linkDistance`, `linkStrength`, `centerStrength`, all optional); `FlowChart` takes `grid` (snap size for dragged nodes, default 10, `0` = off).
 
-Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
+Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `validate()`, `clearIssues()`.
 
@@ -96,6 +97,7 @@ To use it from another local project before publishing: `npm run build`, then `n
 - `data` is any JSON object you want to attach to the node. It is deep-copied in and out, so it is never shared with the editor.
 - `kind` is a free-form type tag. `FlowChart` draws `start`, `end` (pills), `decision` (diamond) and `io` (parallelogram) with their own shape and colour; anything else is a plain box.
 - Link `label` is drawn by `FlowChart` (e.g. Yes / No on decision branches) and kept by `ForceGraph`.
+- `weight` (optional finite number, on nodes and links) is for traversal algorithms (shortest path, cost...) and is a `ForceGraph` feature: it draws weights (link weights at the middle of the link, node weights under the node), the text format and `getData()` keep it, and `updateNode(id, { weight })` / `weightSelected(weight?)` set it (`null` or empty clears it). `FlowChart` ignores weights: it strips them on load and the setters do nothing. Non-numeric values are dropped on load. The library only stores and shows weights; it doesn't run algorithms.
 
 Update node fields from code with `updateNode(id, { label?, kind?, data? })`; `kind: null` / `data: null` clear them. Selection events include the full node, `data` included.
 
@@ -110,6 +112,8 @@ D = {"hp": 10}    # JSON data
 A @ 0,0           # fixed position
 A -> B            # arrow from A to B ("A <- B" is B to A)
 A -> B | Yes      # link label
+A -> B [5]        # link weight (also: A -> B | Yes [5])
+A [3]             # node weight
 ```
 
 `A -> B` and `B -> A` can coexist; any other duplicate link between the same two nodes is ignored.
@@ -118,6 +122,7 @@ A -> B | Yes      # link label
 
 - **Shapes** by `kind` (see above); a dot on a node marks that it carries `data`.
 - **Link labels**: double-click a link or press L.
+- **Link routing**: links that would run through other nodes (e.g. ones skipping layers) bend around them automatically; other links stay straight. Routing is recomputed while drawing, so it follows dragged nodes.
 - **Kinds**: press K to cycle the selected node's kind, or `updateNode(id, { kind })`.
 - **Snap to grid** while dragging (`grid` prop).
 - **Auto-layout**: `autoLayout('TB' | 'LR')` arranges nodes in layers following link direction (cycles are tolerated). Also exported as `layeredLayout`.
@@ -148,7 +153,7 @@ const { data, warnings } = loadFromAIText(modelReply);
 ## Controls
 
 Shift+drag node to node adds an edge; click an edge or node (canvas focused) and press Delete to remove;
-F2 renames; D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
+F2 renames; W sets the weight of the selected link (or node); D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
 In `ForceGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
 
 ## Structure

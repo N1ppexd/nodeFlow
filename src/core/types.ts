@@ -12,6 +12,8 @@ export interface NodeData {
   x?: number;
   y?: number;
   pinned?: boolean;
+  /** Numeric weight (cost, capacity, score...) for algorithms such as shortest path. Unset = no weight. */
+  weight?: number;
 }
 
 export interface LinkData {
@@ -21,6 +23,8 @@ export interface LinkData {
   directed?: boolean;
   /** Text on the link (drawn by flowcharts, e.g. "Yes" / "No"). */
   label?: string;
+  /** Numeric weight (distance, cost...) for traversal algorithms. Unset = no weight. */
+  weight?: number;
 }
 
 export interface GraphData {
@@ -41,6 +45,7 @@ export interface GraphNode {
   vy: number;
   deg: number;
   pinned: boolean;
+  weight?: number;
 }
 
 export interface GraphLink {
@@ -48,9 +53,21 @@ export interface GraphLink {
   t: GraphNode;
   directed: boolean;
   label?: string;
+  weight?: number;
 }
 
 export interface Selection {
   node: NodeData | null;
   link: LinkData | null;
+  /** Every selected node (more than one after a box or ctrl-click selection). `node` is the last one picked. */
+  nodes: NodeData[];
+}
+
+/** Right-click on the canvas. x/y are canvas pixel coordinates, `world` the matching graph position. */
+export interface ContextMenuInfo {
+  node: NodeData | null;
+  link: LinkData | null;
+  x: number;
+  y: number;
+  world: { x: number; y: number };
 }

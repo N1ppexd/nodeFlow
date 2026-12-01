@@ -7,6 +7,7 @@ export function nodeToData(n: GraphNode): NodeData {
   const d: NodeData = { id: n.id, label: n.label, group: n.group, x: Math.round(n.x), y: Math.round(n.y), pinned: n.pinned };
   if (n.kind) d.kind = n.kind;
   if (n.data) d.data = cloneData(n.data);
+  if (n.weight !== undefined) d.weight = n.weight;
   return d;
 }
 
@@ -14,8 +15,12 @@ export function linkToData(l: GraphLink): LinkData {
   const d: LinkData = { source: l.s.id, target: l.t.id };
   if (l.directed) d.directed = true;
   if (l.label) d.label = l.label;
+  if (l.weight !== undefined) d.weight = l.weight;
   return d;
 }
+
+/** Weights must be finite numbers; anything else means no weight. */
+export const validWeight = (w: unknown): number | undefined => (typeof w === 'number' && Number.isFinite(w) ? w : undefined);
 
 /** Graph model: nodes, links and the operations that keep them consistent. */
 export class Graph {
@@ -35,6 +40,7 @@ export class Graph {
         y: n.y ?? (Math.random() - .5) * 200,
         vx: 0, vy: 0, deg: 0,
         pinned: n.pinned ?? (n.x != null && n.y != null),
+        weight: validWeight(n.weight),
       };
       byId.set(node.id, node);
       return node;
@@ -44,6 +50,7 @@ export class Graph {
       const s = byId.get(l.source), t = byId.get(l.target);
       const link = s && t ? this.addLink(s, t, !!l.directed) : null;
       if (link && l.label) link.label = l.label;
+      if (link) link.weight = validWeight(l.weight);
     }
   }
 

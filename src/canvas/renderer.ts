@@ -47,10 +47,50 @@ export abstract class Renderer {
     }
 
     this.drawNodes(editor, focus, near);
+    this.drawSelectionOverlay(editor);
     ctx.globalAlpha = 1;
   }
 
+  /** Outlines the nodes of a multi-selection and draws the selection rectangle being dragged. */
+  protected drawSelectionOverlay(editor: Editor): void {
+    const { ctx, viewport: v } = this;
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#5ab0ff';
+    ctx.lineWidth = 2 / v.k;
+    for (const n of editor.group) {
+      const { w, h } = editor.shape.size(n);
+      ctx.beginPath(); ctx.roundRect(n.x - w / 2 - 4 / v.k, n.y - h / 2 - 4 / v.k, w + 8 / v.k, h + 8 / v.k, 8 / v.k); ctx.stroke();
+    }
+    const m = editor.marquee;
+    if (m) {
+      ctx.setLineDash([5 / v.k, 4 / v.k]);
+      ctx.fillStyle = '#5ab0ff22';
+      ctx.beginPath(); ctx.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
   protected abstract drawNodes(editor: Editor, focus: GraphNode | null, near: Set<GraphNode>): void;
+
+  /** Text drawn at the middle of a link. Subclasses add more (e.g. the label). */
+  protected linkText(l: GraphLink): string {
+    return l.weight === undefined ? '' : String(l.weight);
+  }
+
+  /** Link outline from the source's border to the target's border, following any bend points. */
+  protected linkPath(editor: Editor, l: GraphLink): { x: number; y: number }[] {
+    const pts = editor.linkPoints(l);
+    const from = editor.shape.boundary(l.s, pts[1].x, pts[1].y);
+    const tip = editor.shape.boundary(l.t, pts[pts.length - 2].x, pts[pts.length - 2].y);
+    return [from, ...pts.slice(1, -1), tip];
+  }
+
+  protected strokePath(pts: { x: number; y: number }[]): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.stroke();
+  }
 
   protected drawLink(editor: Editor, l: GraphLink, focus: GraphNode | null): void {
     const { ctx, viewport: v } = this;
@@ -58,23 +98,60 @@ export abstract class Renderer {
     const highlighted = focus && (l.s === focus || l.t === focus);
     ctx.strokeStyle = selected ? '#ff4d4d' : highlighted ? '#fff' : focus ? '#ffffff15' : l.directed ? '#ffffff80' : '#ffffff40';
     ctx.lineWidth = (selected ? 3 : 1) / v.k;
-    const from = editor.shape.boundary(l.s, l.t.x, l.t.y);
-    const tip = editor.shape.boundary(l.t, l.s.x, l.s.y);
-    if (!l.directed) {
-      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
-      return;
-    }
-    // The line stops at the arrow base; the tip touches the target node's border
-    const dx = tip.x - from.x, dy = tip.y - from.y, len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len;
-    const size = Math.min(len, (selected ? 14 : 10) / (this.screenSizedArrows ? v.k : 1));
-    const baseX = tip.x - ux * size, baseY = tip.y - uy * size;
-    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(baseX, baseY); ctx.stroke();
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.beginPath();
-    ctx.moveTo(tip.x, tip.y);
-    ctx.lineTo(baseX - uy * size * .4, baseY + ux * size * .4);
-    ctx.lineTo(baseX + uy * size * .4, baseY - ux * size * .4);
-    ctx.closePath(); ctx.fill();
+    const pts = this.linkPath(editor, l);
+    if (l.directed) {
+      // The line stops at the arrow base; the tip touches the target node's border
+      const tip = pts[pts.length - 1], prev = pts[pts.length - 2];
+      const dx = tip.x - prev.x, dy = tip.y - prev.y, len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const size = Math.min(len, (selected ? 14 : 10) / (this.screenSizedArrows ? v.k : 1));
+      const baseX = tip.x - ux * size, baseY = tip.y - uy * size;
+      this.strokePath([...pts.slice(0, -1), { x: baseX, y: baseY }]);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.moveTo(tip.x, tip.y);
+      ctx.lineTo(baseX - uy * size * .4, baseY + ux * size * .4);
+      ctx.lineTo(baseX + uy * size * .4, baseY - ux * size * .4);
+      ctx.closePath(); ctx.fill();
+    } else this.strokePath(pts);
+
+    const text = this.linkText(l);
+    if (!text) return;
+    const mid = pathMidpoint(pts), s = this.screenSizedArrows ? 1 / v.k : 1;
+    ctx.font = `${12 * s}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 10 * s;
+    ctx.fillStyle = '#14161c';
+    ctx.beginPath(); ctx.roundRect(mid.x - w / 2, mid.y - 9 * s, w, 18 * s, 4 * s); ctx.fill();
+    ctx.fillStyle = selected ? '#ff9a9a' : '#cfd3e0';
+    ctx.fillText(text, mid.x, mid.y + s);
+    ctx.textBaseline = 'alphabetic';
   }
+
+  /** Small caption with a node's weight, centred at (x, y). */
+  protected drawNodeWeight(n: GraphNode, x: number, y: number): void {
+    if (n.weight === undefined) return;
+    const { ctx } = this, s = this.screenSizedArrows ? 1 / this.viewport.k : 1;
+    ctx.font = `${11 * s}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText(String(n.weight), x, y);
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+/** Point halfway along the polyline's length. */
+function pathMidpoint(pts: { x: number; y: number }[]): { x: number; y: number } {
+  const lens = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
+  let left = lens.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < lens.length; i++) {
+    if (left <= lens[i] || i === lens.length - 1) {
+      const f = lens[i] ? left / lens[i] : 0;
+      return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * f, y: pts[i].y + (pts[i + 1].y - pts[i].y) * f };
+    }
+    left -= lens[i];
+  }
+  return pts[0];
 }

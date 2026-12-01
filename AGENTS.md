@@ -12,7 +12,7 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 
 ## Architecture (`src/`)
 - `core/` – DOM-free: `types.ts`, `graph.ts` (`Graph`, `nodeToData`/`linkToData`, JSON deep-clones `data`), `format.ts` (text format), `viewport.ts`.
-- `canvas/` – shared by both flavours: `editor.ts` (abstract `Editor`, `NodeShape` strategy with `size/hit/boundary`; overridable hooks `relayout`, `dragStart`, `dragTo`, `doubleClick`, `nodeDoubleClick`, `keyDown`; events `change`, `selection`, `nodeclick`), `renderer.ts` (abstract; draws links, subclasses draw nodes), `interaction.ts` (mouse/keyboard), `view.ts` (`mountView`).
+- `canvas/` – shared by both flavours: `editor.ts` (abstract `Editor`, `NodeShape` strategy with `size/hit/boundary`; overridable hooks `relayout`, `dragStart`, `dragTo`, `doubleClick`, `nodeDoubleClick`, `keyDown`; events `change`, `selection`, `nodeclick`, `contextmenu`), `renderer.ts` (abstract; draws links, subclasses draw nodes), `interaction.ts` (mouse/keyboard), `view.ts` (`mountView`).
 - `force/` – `ForceEditor`, circle shape, `ForceRenderer`, `ForceGraph.tsx`.
 - `flowchart/` – `FlowEditor`, `flowShape` (box/diamond/pill/parallelogram), `FlowRenderer`, `layout.ts` (layered, `TB`/`LR`), `validate.ts`, `run.ts` (pure `FlowRunner`; `FlowEditor` wraps it with `runStart/runStep/runStop/onRun` and the renderer highlights the path), `FlowChart.tsx`.
 - `react/shared.tsx` – `useGraphView`, `graphHandle`, `GraphCanvas`, `GraphProps`.
@@ -22,20 +22,23 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 
 ## Data model and conventions
 - Node: `id`, `label`, optional `kind`, `data` (arbitrary JSON), `x`/`y`, `pinned`. Link: `source`, `target`, `directed`, optional `label`.
-- Text format: `A -> B`, `A -> B | label` (label applies to the last link on the line), `A :: kind`, `A = {json}`. `= {json}` is matched before comment stripping; the pipe regex excludes `:`.
+- Node: `id`, `label`, optional `kind`, `weight`, `data` (arbitrary JSON), `x`/`y`, `pinned`. Link: `source`, `target`, `directed`, optional `label`, `weight`.
+- Weights are a node-graph (force) feature only: `Editor.supportsWeights` is false in `FlowEditor`, which strips weights in `loadGraph`; the flowchart renderer never draws them. Weights are edited via `weightSelected()` / W key / `updateNode(id, {weight})`.
+- Text format: `A -> B`, `A -> B | label` (label applies to the last link on the line), `A :: kind`, `A = {json}`, weights `A -> B [5]`, `A -> B | Yes [5]`, node `A [3]`. A label that itself ends in `[n]`/`[]` is serialised with a trailing ` []` escape marker. `= {json}` is matched before comment stripping; the pipe regex excludes `:`.
 - `FlowEditor.loadGraph` auto-arranges (`TB`) if any node lacks `x`/`y`. `autoLayout` emits `change`; `emitChange` clears validation highlights.
 - `Graph.setData` pins nodes that have x/y unless `pinned` is explicit.
-- Demo mode switching swaps components and carries data via `getData()`, stripping `x`/`y`/`pinned` when entering flowchart.
+- Demo keeps a separate graph per mode for the session (`forceData` / `flowData`; flowchart starts empty); `switchMode` saves the leaving mode's `getData()` and restores the other's. Nothing is carried across modes. Graph kinds are tabs: extend `Mode`, add a `TABS` entry (label, shortcuts) and a `views` entry in `demo/App.tsx`. Shortcuts live in a top-right popover, tabs at top centre, node actions in the right-click menu (`.menu*` in `style.css`).
+- Multi-selection: `Selection.nodes` lists every selected node (`node` is the primary one). Ctrl/Meta+click toggles, Ctrl+drag on empty space marquee-selects, Ctrl+A selects all, Esc clears, Delete removes all selected nodes. `onContextMenu(info)` reports `{node, link, x, y, world}`; the browser menu is suppressed only when that listener exists. Handle has `addNodeAt(pos)` and `selectAll()`.
 - Callbacks are opt-in props. Library never shows UI by itself (e.g. `onNodeClick(node, {x, y})` only reports; the demo renders the popup). Keep this principle: behaviours the host app didn't ask for must not happen. `onSelectionChange` doesn't re-fire for an already-selected node, hence `onNodeClick` (fires on click, not drag; 4px threshold in `interaction.ts`).
 
 ## Gotchas
 - React StrictMode double-runs a child's effects but not the parent's, so a parent effect that calls a child's imperative handle after a mode switch can be lost. Prefer declarative data (e.g. loadGraph auto-arrange) over imperative follow-up calls.
-- Flowchart links are straight lines; links skipping layers can cross intermediate nodes. Fixing requires dummy-node edge routing (not built).
-- Playwright tests: pixel clicks are brittle; derive node positions from the JSON panel/layout. After applying text in flowchart mode, nodes centre around x≈650.
+- Flowchart links are routed at draw time by `flowchart/route.ts` (`FlowEditor.linkPoints`; detours around padded node boxes, candidates scored by crossings). Links are polylines everywhere: `Editor.linkPoints`/`pickEdge` and the renderer's `linkPath` work on point lists.
+- Edit tool: working-tree files have mixed CRLF/LF, so multi-line `old_str` can fail to match; use single-line anchors. Playwright tests: pixel clicks are brittle; derive node positions from the JSON panel/layout. After applying text in flowchart mode, nodes centre around x≈650. The integrated browser tools also work against the running dev server (right-click via `clickElement` button `right`).
 - Start long-running servers with the bash tool in async mode; backgrounding with `( ... &)` in a sync call gets killed.
 
 ## Roadmap ideas (agreed with the user, not started)
-Edge routing for long flowchart links, typed node/edge presets, undo/redo, Mermaid/DOT export, curved edges for opposite arrows, possibly a Tauri/Electron executable.
+Typed node/edge presets, undo/redo, Mermaid/DOT export, curved edges for opposite arrows, graph-traversal simulation using weights, possibly a Tauri/Electron executable.
 
 ## Docs
 Update `README.md` (API/props tables) whenever the public API changes.
