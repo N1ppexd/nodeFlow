@@ -1,12 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared';
-import { mountForceGraph } from './view';
+import { mountNodeGraph } from './view';
 import type { Forces } from './simulation';
 import type { ArrangeLayout } from './editor';
 import type { NodeId } from '../core/types';
 import type { NodeShapeKind, NodeStyle } from './shape';
 
-export interface ForceGraphProps extends GraphProps {
+export interface NodeGraphProps extends GraphProps {
   /** Force parameters; any omitted value keeps its default. */
   forces?: Partial<Forces>;
   /** Run the physics simulation. Set to `false` to keep nodes where they are. Default: `true`. */
@@ -21,7 +21,7 @@ export interface ForceGraphProps extends GraphProps {
   nodeColor?: string;
 }
 
-export type ForceGraphHandle = GraphHandle & {
+export type NodeGraphHandle = GraphHandle & {
   /** Marks a node as the root for `arrange('tree')` (one at a time, shown with a dashed ring); `null` or the current root clears it. */
   setRoot(id: NodeId | null): void;
   /** Arranges nodes once (works with physics off): 'force' settles the simulation, 'circle' spreads them on a ring, 'tree' lays out a top-down tree/forest. */
@@ -29,11 +29,11 @@ export type ForceGraphHandle = GraphHandle & {
 };
 
 /** Physics-driven graph: nodes repel, links pull, and the layout settles by itself. */
-export const ForceGraph = forwardRef<ForceGraphHandle, ForceGraphProps>(function ForceGraph(
+export const NodeGraph = forwardRef<NodeGraphHandle, NodeGraphProps>(function NodeGraph(
   { forces, physics = true, requireRoot = false, nodeShape = 'circle', nodeStyle = 'filled', nodeColor, directed = false, className, style, ...props },
   ref,
 ) {
-  const { canvasRef, viewRef } = useGraphView(mountForceGraph, { ...props, directed });
+  const { canvasRef, viewRef } = useGraphView(mountNodeGraph, { ...props, directed });
 
   useEffect(() => {
     const editor = viewRef.current?.editor;

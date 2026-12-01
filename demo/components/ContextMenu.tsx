@@ -1,4 +1,4 @@
-import type { ContextMenuInfo, ForceGraphHandle, GraphHandle, Selection } from '../../src';
+import type { ContextMenuInfo, NodeGraphHandle, GraphHandle, Selection } from '../../src';
 import type { Mode } from '../tabs';
 
 type Item = [string, () => void] | [string, () => void, 'danger'] | 'sep' | { title: string };
@@ -16,10 +16,10 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
     const isRoot = m.node.kind === 'root';
     return [
       { title: m.node.label ?? String(id) },
-      ['Add child', () => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as ForceGraphHandle).arrange('tree'); }],
+      ['Add child', () => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange('tree'); }],
       ['Rename', () => h.renameSelected()],
       ...(isRoot ? [] : [
-        ['Make root', () => (h as ForceGraphHandle).setRoot(id)] as Item,
+        ['Make root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
         'sep' as Item, ['Delete branch node', () => h.deleteSelected(), 'danger'] as Item,
       ]),
     ];
@@ -31,7 +31,7 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
       ['Rename', () => h.renameSelected()],
       ...(force ? [
         ['Set weight', () => h.weightSelected()] as Item,
-        [m.node.kind === 'root' ? 'Unset tree root' : 'Set as tree root', () => (h as ForceGraphHandle).setRoot(id)] as Item,
+        [m.node.kind === 'root' ? 'Unset tree root' : 'Set as tree root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
       ] : []),
       ['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })],
       'sep', ['Delete node', () => h.deleteSelected(), 'danger'],

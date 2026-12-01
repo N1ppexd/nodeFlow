@@ -1,4 +1,4 @@
-import type { FlowChartHandle, FlowIssue, Forces, ForceGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
+import type { FlowChartHandle, FlowIssue, Forces, NodeGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
 import { Section, Slider, Switch } from './ui';
 
 function Choice<T extends string>({ value, options, onChange }: { value: T; options: T[]; onChange: (v: T) => void }) {
@@ -9,7 +9,7 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
   );
 }
 
-// ForceGraph: the `nodeShape`, `nodeStyle` and `nodeColor` props (no colour = default, coloured by group)
+// NodeGraph: the `nodeShape`, `nodeStyle` and `nodeColor` props (no colour = default, coloured by group)
 export function NodeStylePanel({ shape, setShape, style, setStyle, color, setColor }: {
   shape: NodeShapeKind; setShape: (s: NodeShapeKind) => void; style: NodeStyle; setStyle: (s: NodeStyle) => void;
   color: string | undefined; setColor: (c: string | undefined) => void;
@@ -24,9 +24,9 @@ export function NodeStylePanel({ shape, setShape, style, setStyle, color, setCol
   );
 }
 
-// ForceGraph: the `forces` and `physics` props, plus the arrange() handle method
+// NodeGraph: the `forces` and `physics` props, plus the arrange() handle method
 export function ForceLayoutPanel({ force, forces, setForces, physics, setPhysics }: {
-  force: { current: ForceGraphHandle | null }; forces: Forces; setForces: (f: Forces) => void;
+  force: { current: NodeGraphHandle | null }; forces: Forces; setForces: (f: Forces) => void;
   physics: boolean; setPhysics: (on: boolean) => void;
 }) {
   const set = (key: keyof Forces) => (v: number) => setForces({ ...forces, [key]: v });
@@ -53,8 +53,8 @@ export function ForceLayoutPanel({ force, forces, setForces, physics, setPhysics
   );
 }
 
-// Mind map = ForceGraph with physics off; the tree layout fans branches out from the root
-export function MindMapPanel({ mind, reset }: { mind: { current: ForceGraphHandle | null }; reset: () => void }) {
+// Mind map = NodeGraph with physics off; the tree layout fans branches out from the root
+export function MindMapPanel({ mind, reset }: { mind: { current: NodeGraphHandle | null }; reset: () => void }) {
   return (
     <Section title="Layout">
       <p className="hint-text">Right-click a node to add a child. The root can't be deleted.</p>

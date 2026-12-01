@@ -1,7 +1,7 @@
 export * from '../common';
-export { ForceGraph } from './ForceGraph';
-export type { ForceGraphHandle, ForceGraphProps } from './ForceGraph';
-export { mountForceGraph } from './view';
+export { NodeGraph } from './NodeGraph';
+export type { NodeGraphHandle, NodeGraphProps } from './NodeGraph';
+export { mountNodeGraph } from './view';
 export { ForceEditor } from './editor';
 export type { ArrangeLayout } from './editor';
 export type { NodeShapeKind, NodeStyle } from './shape';

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  FlowChart, ForceGraph, randomGraphData, DEFAULT_FORCES,
-  type FlowChartHandle, type ForceGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
+  FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES,
+  type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
   type NodeData, type NodeId, type Selection, type ContextMenuInfo, type NodeShapeKind, type NodeStyle,
 } from '../src';
 import { TABS, tabLabel, type Mode } from './tabs';
@@ -21,9 +21,9 @@ const NO_SELECTION: Selection = { node: null, link: null, nodes: [] };
 // lives in ./components and only talks to the graph through its ref handle.
 export function App() {
   // Handles to the mounted graph components (load, getData, arrange, updateNode, ...)
-  const force = useRef<ForceGraphHandle>(null);
+  const force = useRef<NodeGraphHandle>(null);
   const flow = useRef<FlowChartHandle>(null);
-  const mind = useRef<ForceGraphHandle>(null);
+  const mind = useRef<NodeGraphHandle>(null);
 
   const [mode, setMode] = useState<Mode>('force');
   // Each mode keeps its own graph for the session; switching modes doesn't carry data across
@@ -100,14 +100,14 @@ export function App() {
     onContextMenu: (info: ContextMenuInfo) => { setPopup(null); setMenu(info); },
   };
 
-  // ForceGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `directed` and run callbacks.
+  // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `directed` and run callbacks.
   const views: Record<Mode, ReactNode> = {
-    force: <ForceGraph ref={force} {...shared} forces={forces} physics={physics} nodeShape={nodeShape} nodeStyle={nodeStyle} nodeColor={nodeColor} directed={directed} />,
+    force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} nodeShape={nodeShape} nodeStyle={nodeStyle} nodeColor={nodeColor} directed={directed} />,
     flowchart: (
       <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
         onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
     ),
-    mindmap: <ForceGraph ref={mind} {...shared} physics={false} requireRoot nodeShape={mindShape} nodeStyle={mindStyle} nodeColor={mindColor} directed={false} />,
+    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot nodeShape={mindShape} nodeStyle={mindStyle} nodeColor={mindColor} directed={false} />,
   };
 
   const status = selection.link

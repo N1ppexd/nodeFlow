@@ -1,3 +1,3 @@
-// Everything. To pull in only one flavour, import from 'force-node-graph/force' or 'force-node-graph/flowchart'.
-export * from './force';
+// Everything. To pull in only one flavour, import from 'nodeflow/graph' or 'nodeflow/flowchart'.
+export * from './graph';
 export * from './flowchart';
