@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   FlowChart, ForceGraph, randomGraphData, DEFAULT_FORCES,
-  type FlowChartHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection, type ContextMenuInfo,
+  type FlowChartHandle, type ForceGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection, type ContextMenuInfo,
 } from '../src';
 
 // To add another kind of graph: extend Mode, add an entry to TABS, and add its canvas to `views` in App.
@@ -95,13 +95,14 @@ const TABS: GraphTab[] = [
 ];
 
 export function App() {
-  const force = useRef<GraphHandle>(null);
+  const force = useRef<ForceGraphHandle>(null);
   const flow = useRef<FlowChartHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // Each mode keeps its own graph for the session; switching modes doesn't carry data across
   const [forceData, setForceData] = useState(() => randomGraphData(DEFAULT_COUNT));
   const [flowData, setFlowData] = useState<GraphData>({ nodes: [], links: [] });
   const [forces, setForces] = useState(DEFAULT_FORCES);
+  const [physics, setPhysics] = useState(true);
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [definition, setDefinition] = useState('');
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -219,6 +220,7 @@ export function App() {
         { title: m.node.label ?? String(m.node.id) },
         ['Rename', () => h.renameSelected()],
         ...(mode === 'force' ? [['Set weight', () => h.weightSelected()] as [string, () => void]] : []),
+        ...(mode === 'force' ? [[m.node.kind === 'root' ? 'Unset tree root' : 'Set as tree root', () => force.current?.setRoot(m.node!.id)] as [string, () => void]] : []),
         ['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })],
         'sep', ['Delete node', () => h.deleteSelected(), 'danger'],
       ];
@@ -237,7 +239,7 @@ export function App() {
   };
 
   const views: Record<Mode, ReactNode> = {
-    force: <ForceGraph ref={force} {...shared} forces={forces} directed={directed} />,
+    force:     <ForceGraph ref={force} {...shared} forces={forces} physics={physics} directed={directed} />,
     flowchart: (
       <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
         onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
@@ -280,12 +282,27 @@ export function App() {
           <Section title={mode === 'force' ? 'Physics' : 'Layout'}>
             {mode === 'force' ? (
               <>
-                <Slider label="Repulsion" value={forces.repel} min={0} max={3000} onChange={setForce('repel')} />
-                <Slider label="Link length" value={forces.linkDistance} min={20} max={300} onChange={setForce('linkDistance')} />
-                <Slider label="Link strength" value={forces.linkStrength} min={0} max={0.1} step={0.001}
-                  format={v => v.toFixed(3)} onChange={setForce('linkStrength')} />
-                <Slider label="Center pull" value={forces.centerStrength} min={0} max={0.1} step={0.001}
-                  format={v => v.toFixed(3)} onChange={setForce('centerStrength')} />
+                <label className="switch">
+                  <input type="checkbox" checked={physics} onChange={e => setPhysics(e.target.checked)} />
+                  <span className="switch__track" />
+                  Physics enabled
+                </label>
+                {physics && (
+                  <>
+                    <Slider label="Repulsion" value={forces.repel} min={0} max={3000} onChange={setForce('repel')} />
+                    <Slider label="Link length" value={forces.linkDistance} min={20} max={300} onChange={setForce('linkDistance')} />
+                    <Slider label="Link strength" value={forces.linkStrength} min={0} max={0.1} step={0.001}
+                      format={v => v.toFixed(3)} onChange={setForce('linkStrength')} />
+                    <Slider label="Center pull" value={forces.centerStrength} min={0} max={0.1} step={0.001}
+                      format={v => v.toFixed(3)} onChange={setForce('centerStrength')} />
+                  </>
+                )}
+                <div className="grid-2">
+                  <button className="btn" onClick={() => force.current?.arrange('force')}>Arrange ✻</button>
+                  <button className="btn" onClick={() => force.current?.arrange('circle')}>Arrange ○</button>
+                  <button className="btn" onClick={() => force.current?.arrange('tree')}>Arrange tree</button>
+                  <button className="btn" onClick={() => force.current?.fitView()}>Fit view</button>
+                </div>
               </>
             ) : (
               <>
@@ -371,6 +388,11 @@ export function App() {
                       {KINDS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
                     </select>
                   </label>
+                )}
+                {mode === 'force' && (
+                  <button className="btn" onClick={() => force.current?.setRoot(selection.node!.id)}>
+                    {selection.node.kind === 'root' ? 'Unset tree root' : 'Set as tree root'}
+                  </button>
                 )}
                 <label className="field-label">Data (JSON object)
                   <textarea className="field" spellCheck={false} rows={4} value={dataText}

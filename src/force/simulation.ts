@@ -23,14 +23,17 @@ export const DEFAULT_FORCES: Forces = {
 export class Simulation {
   alpha = 1; // "heat"; cools toward a floor
   forces: Forces = { ...DEFAULT_FORCES };
+  /** When false the layout is frozen and nodes only move when dragged. */
+  enabled = true;
 
   constructor(private graph: Graph) {}
 
   reheat(a = 1): void {
-    this.alpha = Math.max(this.alpha, a);
+    if (this.enabled) this.alpha = Math.max(this.alpha, a);
   }
 
   tick(dragged: GraphNode | null = null): void {
+    if (!this.enabled) return;
     const { nodes, links } = this.graph;
     const a = this.alpha;
     const { repel, linkDistance, linkStrength, centerStrength } = this.forces;

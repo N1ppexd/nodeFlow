@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Reusable TypeScript node-graph editor library (canvas core + thin React wrappers) with a Vite demo app. Two flavours: `ForceGraph` (physics-simulated) and `FlowChart` (no physics, layered auto-layout, shapes by node kind). Intended uses: procedural generation, NPC behaviour, tutorial flows, code/system flow design. Not a git repo.
+Reusable TypeScript node-graph editor library (canvas core + thin React wrappers) with a Vite demo app. Two flavours: `ForceGraph` (physics-simulated) and `FlowChart` (no physics, layered auto-layout, shapes by node kind). Intended uses: procedural generation, NPC behaviour, tutorial flows, code/system flow design. Git repo (GitHub: N1ppexd/nodeFlow); no `gh` CLI in the dev environment, so open PRs via the compare URL.
 
 ## Commands
 - `npm run dev` – demo app (Vite). Only one dev server per project is allowed (vite lock); reuse the running one or pass `--bypass-lock`.
@@ -21,7 +21,6 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - `demo/` – `App.tsx` + `style.css`. All demo styles live in `style.css` (design tokens, `.btn`, `.segmented`, `.switch`, `.section`, `.chip`, `.popup`, ...); don't inline styles.
 
 ## Data model and conventions
-- Node: `id`, `label`, optional `kind`, `data` (arbitrary JSON), `x`/`y`, `pinned`. Link: `source`, `target`, `directed`, optional `label`.
 - Node: `id`, `label`, optional `kind`, `weight`, `data` (arbitrary JSON), `x`/`y`, `pinned`. Link: `source`, `target`, `directed`, optional `label`, `weight`.
 - Weights are a node-graph (force) feature only: `Editor.supportsWeights` is false in `FlowEditor`, which strips weights in `loadGraph`; the flowchart renderer never draws them. Weights are edited via `weightSelected()` / W key / `updateNode(id, {weight})`.
 - Text format: `A -> B`, `A -> B | label` (label applies to the last link on the line), `A :: kind`, `A = {json}`, weights `A -> B [5]`, `A -> B | Yes [5]`, node `A [3]`. A label that itself ends in `[n]`/`[]` is serialised with a trailing ` []` escape marker. `= {json}` is matched before comment stripping; the pipe regex excludes `:`.

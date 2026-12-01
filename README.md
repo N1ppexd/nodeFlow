@@ -7,6 +7,83 @@ Interactive node graph editor with two flavours that can be used together or on 
 
 Both share the same data model (nodes carry a title plus an arbitrary JSON `data` object) and a framework-agnostic canvas core, with thin React components on top.
 
+## The parts and how to use them
+
+| Part | What it is | Use it for |
+|---|---|---|
+| **`ForceGraph`** (`force-node-graph/force`) | Physics-simulated node graph. Physics can be turned off, and one-off `arrange` layouts (force, circle, tree) are available. Supports node and link weights. | Networks, relationship maps, trees, graphs you will run algorithms on |
+| **`FlowChart`** (`force-node-graph/flowchart`) | No physics. Shaped nodes by kind (box, diamond, pill, parallelogram), routed links, layered auto-layout, validation and a step-by-step runner. No weights. | Tutorial flows, NPC behaviour, procedural generation steps, system/code flow design |
+| **Data and text format** (shared) | `GraphData` JSON plus a compact text format (`A -> B`, `A :: kind`, `A = {json}`). `parseText`, `graphToText`. | Saving, loading, pasting graphs, generating them with an AI |
+| **Canvas core** (shared) | Framework-free `ForceEditor` / `FlowEditor` mounted on a `<canvas>` with `mountForceGraph` / `mountFlowchart`. | Plain web pages, or other frameworks (Vue, Svelte, ...) |
+| **React components** | `ForceGraph` and `FlowChart`, thin wrappers over the core with props and a ref handle. | React apps |
+
+This is a canvas library, so it runs in browsers (including Electron, and in a WebView inside React Native), not in native React Native views.
+
+### Example: a node graph in React
+
+```tsx
+import { useRef } from 'react';
+import { ForceGraph, type ForceGraphHandle } from 'force-node-graph/force';
+
+export function Network() {
+  const ref = useRef<ForceGraphHandle>(null);
+  return (
+    <div style={{ height: 500 }}>
+      <ForceGraph
+        ref={ref}
+        data={{
+          nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }],
+          links: [{ source: 'a', target: 'b', weight: 5 }, { source: 'a', target: 'c' }],
+        }}
+        physics={false}                      // draw by hand, nodes don't move
+        onChange={graph => console.log(graph)}
+      />
+      <button onClick={() => ref.current?.arrange('tree')}>Arrange as tree</button>
+    </div>
+  );
+}
+```
+
+### Example: a flowchart in React
+
+```tsx
+import { FlowChart, parseText } from 'force-node-graph/flowchart';
+
+<div style={{ height: 500 }}>
+  <FlowChart
+    data={parseText('Start :: start\nStart -> Ready?\nReady? :: decision\nReady? -> Go | Yes\nReady? -> Wait | No')}
+    onNodeClick={(node, pos) => showPopup(node, pos)}
+  />
+</div>
+```
+
+Nodes without `x`/`y` are arranged automatically.
+
+### Example: a plain web page (no React)
+
+```ts
+import { mountForceGraph, parseText } from 'force-node-graph/force';
+
+const canvas = document.querySelector('canvas')!;   // give it a sized container
+const { editor, destroy } = mountForceGraph(canvas);
+editor.loadGraph(parseText('A - B\nB - C\nA - C'));
+editor.on('change', () => console.log(editor.graph.toData()));
+// destroy() when you are done
+```
+
+Use `mountFlowchart` from `force-node-graph/flowchart` the same way.
+
+### Example: just the data (no UI)
+
+```ts
+import { parseText, graphToText } from 'force-node-graph/flowchart';
+
+const graph = parseText('A -> B | Yes\nA = {"hp": 10}');
+console.log(graphToText(graph));
+```
+
+Generated graphs from an AI can be loaded with `loadFromAIText` (see below).
+
 ```
 npm install
 npm run dev          # demo app (demo/) with hot reload
@@ -61,9 +138,11 @@ Props shared by both components:
 | `onContextMenu` | `{ node, link, x, y, world }` on right-click. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`. |
 | `onNodeClick` | `(node, { x, y })` when a node is clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. Opt-in: nothing is shown unless you handle it (the demo shows a data popup this way). |
 
-Extra props: `ForceGraph` takes `forces` (`repel`, `linkDistance`, `linkStrength`, `centerStrength`, all optional); `FlowChart` takes `grid` (snap size for dragged nodes, default 10, `0` = off).
+Extra props: `ForceGraph` takes `forces` (`repel`, `linkDistance`, `linkStrength`, `centerStrength`, all optional) and `physics` (default `true`; `false` freezes the layout so nodes only move when dragged, for drawing networks by hand); `FlowChart` takes `grid` (snap size for dragged nodes, default 10, `0` = off).
 
 Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
+
+`ForceGraph` adds: `arrange('force' | 'circle' | 'tree')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` starts from.
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `validate()`, `clearIssues()`.
 
