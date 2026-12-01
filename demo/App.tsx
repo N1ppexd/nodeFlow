@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES,
+  FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES, ROOT_KIND,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
   type NodeData, type NodeId, type Selection, type ContextMenuInfo, type NodeShapeKind, type NodeStyle,
 } from '../src';
@@ -56,12 +56,19 @@ export function App() {
   const [json, setJson] = useState<string | null>(null); // null = hidden
   const [format, setFormat] = useState<DataFormat>('text');
 
-  // Whichever graph component is currently mounted. The mind map arranges itself as a tree after loading text.
+  // Whichever graph component is currently mounted. A node graph with a root arranges as a tree after loading, otherwise it settles with the force layout (`arrange('force')`; pinned nodes, e.g. those with `@ x,y`, stay put).
   const api = (): GraphHandle | null => {
     if (mode === 'flowchart') return flow.current;
-    if (mode === 'force') return force.current;
-    const h = mind.current;
-    return h && { ...h, loadText: (text: string) => { h.loadText(text); h.arrange('tree'); h.fitView(); } };
+    const h = mode === 'force' ? force.current : mind.current;
+    return h && {
+      ...h,
+      loadText: (text: string) => {
+        h.loadText(text);
+        const rooted = h.getData().nodes.some(n => n.kind === ROOT_KIND);
+        h.arrange(rooted ? 'tree' : 'force');
+        h.fitView();
+      },
+    };
   };
 
   const data = { force: forceData, flowchart: flowData, mindmap: mindData }[mode];

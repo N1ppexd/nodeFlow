@@ -1,0 +1,225 @@
+// Classical graphs in the text format (`A - B` plain, `A -> B` arrow), loaded into the Node graph tab.
+// Repeated links make parallel edges and `A - A` is a self-loop (both are NodeGraph-only).
+export const GRAPH_EXAMPLES: Record<string, string> = {
+  'Path P5': `A - B - C - D - E`,
+
+  'Cycle C6': `A - B - C - D - E - F - A`,
+
+  'Triangle K3': `A - B - C - A`,
+
+  'Complete K4': `A - B
+A - C
+A - D
+B - C
+B - D
+C - D`,
+
+  'Complete K5': `A - B
+A - C
+A - D
+A - E
+B - C
+B - D
+B - E
+C - D
+C - E
+D - E`,
+
+  'Star S5': `Hub - A
+Hub - B
+Hub - C
+Hub - D
+Hub - E`,
+
+  'Wheel W6': `Hub - A
+Hub - B
+Hub - C
+Hub - D
+Hub - E
+Hub - F
+A - B - C - D - E - F - A`,
+
+  'Bipartite K3,3': `A - X
+A - Y
+A - Z
+B - X
+B - Y
+B - Z
+C - X
+C - Y
+C - Z`,
+
+  'Grid 3x3': `A1 - A2 - A3
+B1 - B2 - B3
+C1 - C2 - C3
+A1 - B1 - C1
+A2 - B2 - C2
+A3 - B3 - C3`,
+
+  'Cube Q3': `{
+  "nodes": [
+    {
+      "id": "000",
+      "label": "000",
+      "group": 0,
+      "x": 32,
+      "y": -7,
+      "pinned": false
+    },
+    {
+      "id": "001",
+      "label": "001",
+      "group": 0,
+      "x": 32,
+      "y": -91,
+      "pinned": false
+    },
+    {
+      "id": "010",
+      "label": "010",
+      "group": 0,
+      "x": 90,
+      "y": 45,
+      "pinned": false
+    },
+    {
+      "id": "100",
+      "label": "100",
+      "group": 0,
+      "x": -67,
+      "y": 19,
+      "pinned": false
+    },
+    {
+      "id": "011",
+      "label": "011",
+      "group": 0,
+      "x": 86,
+      "y": -58,
+      "pinned": false
+    },
+    {
+      "id": "101",
+      "label": "101",
+      "group": 0,
+      "x": -69,
+      "y": -63,
+      "pinned": false
+    },
+    {
+      "id": "110",
+      "label": "110",
+      "group": 0,
+      "x": -8,
+      "y": 65,
+      "pinned": false
+    },
+    {
+      "id": "111",
+      "label": "111",
+      "group": 0,
+      "x": -11,
+      "y": -33,
+      "pinned": false
+    }
+  ],
+  "links": [
+    {
+      "source": "000",
+      "target": "001"
+    },
+    {
+      "source": "000",
+      "target": "010"
+    },
+    {
+      "source": "000",
+      "target": "100"
+    },
+    {
+      "source": "001",
+      "target": "011"
+    },
+    {
+      "source": "001",
+      "target": "101"
+    },
+    {
+      "source": "010",
+      "target": "011"
+    },
+    {
+      "source": "010",
+      "target": "110"
+    },
+    {
+      "source": "100",
+      "target": "101"
+    },
+    {
+      "source": "100",
+      "target": "110"
+    },
+    {
+      "source": "011",
+      "target": "111"
+    },
+    {
+      "source": "101",
+      "target": "111"
+    },
+    {
+      "source": "110",
+      "target": "111"
+    }
+  ]
+}`,
+
+  'Petersen graph': `# Outer cycle, spokes, inner pentagram
+1 - 2 - 3 - 4 - 5 - 1
+1 - 6
+2 - 7
+3 - 8
+4 - 9
+5 - 10
+6 - 8 - 10 - 7 - 9 - 6`,
+
+  'Binary tree': `Root :: root
+Root -> L
+Root -> R
+L -> LL
+L -> LR
+R -> RL
+R -> RR`,
+
+  'Directed cycle': `A -> B -> C -> D -> A`,
+
+  'DAG (diamond)': `Start -> A
+Start -> B
+A -> End
+B -> End`,
+
+  'Bidirectional pair': `A -> B
+B -> A`,
+
+  'Multigraph (parallel edges)': `A - B | first
+A - B | second
+A - B | third
+B - C
+B - C`,
+
+  'Pseudograph (self-loops)': `A - A
+A - B
+B - B
+B - B
+B - C`,
+
+  'Königsberg bridges': `# Seven bridges: no walk crosses each exactly once
+Island - North
+Island - North
+Island - South
+Island - South
+Island - East
+North - East
+South - East`,
+};

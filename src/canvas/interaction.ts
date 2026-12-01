@@ -70,7 +70,7 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
     }
     if (editor.linking) {
       const t = pick(pos(e));
-      if (t && t !== editor.linking) editor.addLink(editor.linking, t);
+      if (t) editor.addLink(editor.linking, t);
       editor.linking = null;
     }
     if (press && editor.drag) editor.clickNode(editor.drag, press.x, press.y);
