@@ -163,6 +163,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .segmented button:hover { color: var(--text); }
+.color-input { width: 100%; height: 30px; padding: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
 .segmented button.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 /* ---------- Form controls ---------- */

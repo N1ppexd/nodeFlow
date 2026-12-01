@@ -1,11 +1,88 @@
-# force-node-graph
+# nodeflow
 
 Interactive node graph editor with two flavours that can be used together or on their own:
 
-- **`ForceGraph`**: physics-driven. Nodes repel, links pull, and the layout settles by itself.
+- **`NodeGraph`**: free-form node graph, physics-driven by default (nodes repel, links pull, the layout settles by itself); physics can be turned off.
 - **`FlowChart`**: no physics. Nodes stay where you put them; shaped boxes, labelled links, snapping, auto-layout and validation.
 
 Both share the same data model (nodes carry a title plus an arbitrary JSON `data` object) and a framework-agnostic canvas core, with thin React components on top.
+
+## The parts and how to use them
+
+| Part | What it is | Use it for |
+|---|---|---|
+| **`NodeGraph`** (`nodeflow/graph`) | Physics-simulated node graph. Physics can be turned off, and one-off `arrange` layouts (force, circle, tree) are available. Supports node and link weights. | Networks, relationship maps, trees, graphs you will run algorithms on |
+| **`FlowChart`** (`nodeflow/flowchart`) | No physics. Shaped nodes by kind (box, diamond, pill, parallelogram), routed links, layered auto-layout, validation and a step-by-step runner. No weights. | Tutorial flows, NPC behaviour, procedural generation steps, system/code flow design |
+| **Data and text format** (shared) | `GraphData` JSON plus a compact text format (`A -> B`, `A :: kind`, `A = {json}`). `parseText`, `graphToText`. | Saving, loading, pasting graphs, generating them with an AI |
+| **Canvas core** (shared) | Framework-free `ForceEditor` / `FlowEditor` mounted on a `<canvas>` with `mountNodeGraph` / `mountFlowchart`. | Plain web pages, or other frameworks (Vue, Svelte, ...) |
+| **React components** | `NodeGraph` and `FlowChart`, thin wrappers over the core with props and a ref handle. | React apps |
+
+This is a canvas library, so it runs in browsers (including Electron, and in a WebView inside React Native), not in native React Native views.
+
+### Example: a node graph in React
+
+```tsx
+import { useRef } from 'react';
+import { NodeGraph, type NodeGraphHandle } from 'nodeflow/graph';
+
+export function Network() {
+  const ref = useRef<NodeGraphHandle>(null);
+  return (
+    <div style={{ height: 500 }}>
+      <NodeGraph
+        ref={ref}
+        data={{
+          nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }],
+          links: [{ source: 'a', target: 'b', weight: 5 }, { source: 'a', target: 'c' }],
+        }}
+        physics={false}                      // draw by hand, nodes don't move
+        onChange={graph => console.log(graph)}
+      />
+      <button onClick={() => ref.current?.arrange('tree')}>Arrange as tree</button>
+    </div>
+  );
+}
+```
+
+### Example: a flowchart in React
+
+```tsx
+import { FlowChart, parseText } from 'nodeflow/flowchart';
+
+<div style={{ height: 500 }}>
+  <FlowChart
+    data={parseText('Start :: start\nStart -> Ready?\nReady? :: decision\nReady? -> Go | Yes\nReady? -> Wait | No')}
+    onNodeClick={(node, pos) => showPopup(node, pos)}
+  />
+</div>
+```
+
+Nodes without `x`/`y` are arranged automatically.
+
+### Example: a plain web page (no React)
+
+```ts
+import { mountNodeGraph, parseText } from 'nodeflow/graph';
+
+const canvas = document.querySelector('canvas')!;   // give it a sized container
+const { editor, destroy } = mountNodeGraph(canvas);
+editor.loadGraph(parseText('A - B\nB - C\nA - C'));
+editor.on('change', () => console.log(editor.graph.toData()));
+// destroy() when you are done
+```
+
+Use `mountFlowchart` from `nodeflow/flowchart` the same way.
+
+### Example: just the data (no UI)
+
+```ts
+import { parseText, graphToText } from 'nodeflow/flowchart';
+
+const graph = parseText('A -> B | Yes\nA = {"hp": 10}');
+console.log(graphToText(graph));
+```
+
+Generated graphs from an AI can be loaded with `loadFromAIText` (see below).
 
 ```
 npm install
@@ -24,20 +101,20 @@ the source. The workflow builds with relative asset paths for project Pages URLs
 
 | Import | Contains |
 |---|---|
-| `force-node-graph/force` | `ForceGraph`, `mountForceGraph`, `ForceEditor`, forces, plus the shared data/format API |
-| `force-node-graph/flowchart` | `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, plus the shared data/format API |
-| `force-node-graph` | everything |
+| `nodeflow/graph` | `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, plus the shared data/format API |
+| `nodeflow/flowchart` | `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, plus the shared data/format API |
+| `nodeflow` | everything |
 
 Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation.
 
 ## Using it in a React project
 
 ```tsx
-import { ForceGraph, type ForceGraphHandle } from 'force-node-graph/force';
-import { FlowChart, type FlowChartHandle } from 'force-node-graph/flowchart';
+import { NodeGraph, type NodeGraphHandle } from 'nodeflow/graph';
+import { FlowChart, type FlowChartHandle } from 'nodeflow/flowchart';
 
 <div style={{ height: 600 }}>
-  <ForceGraph
+  <NodeGraph
     ref={ref}
     data={{ nodes: [{ id: 'a' }, { id: 'b' }], links: [{ source: 'a', target: 'b' }] }}
     forces={{ repel: 900, linkDistance: 90 }}
@@ -54,16 +131,18 @@ Props shared by both components:
 | Prop | |
 |---|---|
 | `data` | Graph to show. Reloads (layout restarts) when the object identity changes. Passing back the graph from `onChange` does not reset the layout. |
-| `directed` | New links created in the editor get arrows. Default: `false` for `ForceGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data. |
+| `directed` | New links created in the editor get arrows. Default: `false` for `NodeGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data. |
 | `readOnly` | Disables add/remove/rename; dragging still works |
 | `onChange` | Called after an edit with the full `GraphData` |
 | `onSelectionChange` | `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all) |
 | `onContextMenu` | `{ node, link, x, y, world }` on right-click. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`. |
 | `onNodeClick` | `(node, { x, y })` when a node is clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. Opt-in: nothing is shown unless you handle it (the demo shows a data popup this way). |
 
-Extra props: `ForceGraph` takes `forces` (`repel`, `linkDistance`, `linkStrength`, `centerStrength`, all optional); `FlowChart` takes `grid` (snap size for dragged nodes, default 10, `0` = off).
+Extra props: `NodeGraph` takes `forces` (`repel`, `linkDistance`, `linkStrength`, `centerStrength`, all optional) and `physics` (default `true`; `false` freezes the layout so nodes only move when dragged, for drawing networks by hand) and `requireRoot` (default `false`; always keeps one root node, so deleting it promotes another and an empty graph gets a new "Root" node, useful for mind maps or behaviour trees; the root can only be moved with `setRoot`) and `nodeShape` (`'circle'` default, `'box'` or `'rounded'`; boxes grow to hold the title, circles draw the title inside only if it fits, otherwise above) and `nodeStyle` (`'filled'` default, coloured by `group`, or `'outline'`, a hollow ring) and `nodeColor` (one CSS colour for every node's fill or ring, default coloured by `group`); `FlowChart` takes `grid` (snap size for dragged nodes, default 10, `0` = off).
 
 Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
+
+`NodeGraph` adds: `arrange('force' | 'circle' | 'tree')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` starts from.
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `validate()`, `clearIssues()`.
 
@@ -76,14 +155,14 @@ const switchTo = (next) => {
   setData(ref.current.getData());   // the new component loads it on mount
   setMode(next);
 };
-{mode === 'flowchart' ? <FlowChart ref={ref} data={data} /> : <ForceGraph ref={ref} data={data} />}
+{mode === 'flowchart' ? <FlowChart ref={ref} data={data} /> : <NodeGraph ref={ref} data={data} />}
 ```
 
 When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange the graph itself (a flowchart arranges any graph that has unpositioned nodes). See `demo/App.tsx`.
 
-Without React: `mountForceGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`.
+Without React: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`.
 
-To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link force-node-graph` there (or `npm i ../path/to/this/repo`).
+To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link nodeflow` there (or `npm i ../path/to/this/repo`).
 
 ## Data
 
@@ -96,8 +175,8 @@ To use it from another local project before publishing: `npm run build`, then `n
 - `label` is the node's title (defaults to the id).
 - `data` is any JSON object you want to attach to the node. It is deep-copied in and out, so it is never shared with the editor.
 - `kind` is a free-form type tag. `FlowChart` draws `start`, `end` (pills), `decision` (diamond) and `io` (parallelogram) with their own shape and colour; anything else is a plain box.
-- Link `label` is drawn by `FlowChart` (e.g. Yes / No on decision branches) and kept by `ForceGraph`.
-- `weight` (optional finite number, on nodes and links) is for traversal algorithms (shortest path, cost...) and is a `ForceGraph` feature: it draws weights (link weights at the middle of the link, node weights under the node), the text format and `getData()` keep it, and `updateNode(id, { weight })` / `weightSelected(weight?)` set it (`null` or empty clears it). `FlowChart` ignores weights: it strips them on load and the setters do nothing. Non-numeric values are dropped on load. The library only stores and shows weights; it doesn't run algorithms.
+- Link `label` is drawn by `FlowChart` (e.g. Yes / No on decision branches) and kept by `NodeGraph`.
+- `weight` (optional finite number, on nodes and links) is for traversal algorithms (shortest path, cost...) and is a `NodeGraph` feature: it draws weights (link weights at the middle of the link, node weights under the node), the text format and `getData()` keep it, and `updateNode(id, { weight })` / `weightSelected(weight?)` set it (`null` or empty clears it). `FlowChart` ignores weights: it strips them on load and the setters do nothing. Non-numeric values are dropped on load. The library only stores and shows weights; it doesn't run algorithms.
 
 Update node fields from code with `updateNode(id, { label?, kind?, data? })`; `kind: null` / `data: null` clear them. Selection events include the full node, `data` included.
 
@@ -144,7 +223,7 @@ Known limitation: links are straight lines, so a link that skips layers can run 
 3. Pass `data` to a graph component. If `warnings` isn't empty (or `validateFlowchart(data)` finds issues), send those messages back to the model and ask it to fix its output.
 
 ```ts
-import { GRAPH_FORMAT_PROMPT, loadFromAIText } from 'force-node-graph/flowchart';
+import { GRAPH_FORMAT_PROMPT, loadFromAIText } from 'nodeflow/flowchart';
 const { data, warnings } = loadFromAIText(modelReply);
 ```
 
@@ -154,7 +233,7 @@ const { data, warnings } = loadFromAIText(modelReply);
 
 Shift+drag node to node adds an edge; click an edge or node (canvas focused) and press Delete to remove;
 F2 renames; W sets the weight of the selected link (or node); D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
-In `ForceGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
+In `NodeGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
 
 ## Structure
 
@@ -163,7 +242,7 @@ src/
   index.ts              everything; common.ts is the API shared by both flavours
   core/                 no DOM: types, graph model, text format, viewport
   canvas/               shared editor base class, renderer base class, mouse/keyboard, mount helper
-  force/                physics simulation, circle nodes, ForceEditor, ForceGraph (React)
+  graph/                physics simulation, circle nodes, ForceEditor, NodeGraph (React)
   flowchart/            layered layout, box/diamond shapes, validation, FlowEditor, FlowChart (React)
   react/shared.tsx      hook and handle shared by the React components
 demo/                   demo app (React) using the library source

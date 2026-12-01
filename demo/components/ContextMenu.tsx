@@ -1,0 +1,73 @@
+import type { ContextMenuInfo, NodeGraphHandle, GraphHandle, Selection } from '../../src';
+import type { Mode } from '../tabs';
+
+type Item = [string, () => void] | [string, () => void, 'danger'] | 'sep' | { title: string };
+
+// What the right-click menu offers for the node, link or empty space that was clicked
+function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Selection): Item[] {
+  const force = mode === 'force';
+  const mind = mode === 'mindmap';
+  if (selection.nodes.length > 1) {
+    return [{ title: `${selection.nodes.length} nodes` }, ['Select all', () => h.selectAll()],
+      'sep', [`Delete ${selection.nodes.length} nodes`, () => h.deleteSelected(), 'danger']];
+  }
+  if (m.node && mind) {
+    const id = m.node.id;
+    const isRoot = m.node.kind === 'root';
+    return [
+      { title: m.node.label ?? String(id) },
+      ['Add child', () => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange('tree'); }],
+      ['Rename', () => h.renameSelected()],
+      ...(isRoot ? [] : [
+        ['Make root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
+        'sep' as Item, ['Delete branch node', () => h.deleteSelected(), 'danger'] as Item,
+      ]),
+    ];
+  }
+  if (m.node) {
+    const id = m.node.id;
+    return [
+      { title: m.node.label ?? String(id) },
+      ['Rename', () => h.renameSelected()],
+      ...(force ? [
+        ['Set weight', () => h.weightSelected()] as Item,
+        [m.node.kind === 'root' ? 'Unset tree root' : 'Set as tree root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
+      ] : []),
+      ['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })],
+      'sep', ['Delete node', () => h.deleteSelected(), 'danger'],
+    ];
+  }
+  if (m.link) {
+    return [
+      { title: `Link ${m.link.source} ${m.link.directed ? '→' : '–'} ${m.link.target}` },
+      force ? ['Set weight', () => h.weightSelected()] : ['Label…', () => h.labelSelectedEdge()],
+      ['Toggle arrow', () => h.toggleDirected()],
+      ['Reverse direction', () => h.reverseSelectedEdge()],
+      'sep', ['Delete link', () => h.deleteSelected(), 'danger'],
+    ];
+  }
+  return [...(mind ? [] : [['Add node here', () => h.addNodeAt(m.world)] as Item]), ['Select all', () => h.selectAll()]];
+}
+
+export function ContextMenu({ info, mode, api, selection, onClose }: {
+  info: ContextMenuInfo; mode: Mode; api: GraphHandle | null; selection: Selection; onClose: () => void;
+}) {
+  const items = api ? menuItems(info, mode, api, selection) : [];
+  return (
+    <>
+      <div className="menu-backdrop" onMouseDown={onClose} onContextMenu={e => { e.preventDefault(); onClose(); }} />
+      <div className="menu" role="menu"
+        style={{ left: Math.min(info.x, window.innerWidth - 190), top: Math.min(info.y, window.innerHeight - 220) }}>
+        {items.map((item, i) => {
+          if (item === 'sep') return <div key={i} className="menu__sep" />;
+          if (!Array.isArray(item)) return <div key={i} className="menu__title">{item.title}</div>;
+          const [label, run, kind] = item;
+          return (
+            <button key={i} role="menuitem" className={`menu__item${kind ? ` menu__item--${kind}` : ''}`}
+              onClick={() => { onClose(); run(); }}>{label}</button>
+          );
+        })}
+      </div>
+    </>
+  );
+}

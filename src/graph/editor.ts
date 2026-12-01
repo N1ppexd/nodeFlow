@@ -1,0 +1,109 @@
+import { Editor } from '../canvas/editor';
+import type { GraphData, GraphNode, NodeId } from '../core/types';
+import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape';
+import { Simulation, type Forces } from './simulation';
+import { treeLayout, ROOT_KIND } from './tree';
+
+export type ArrangeLayout = 'force' | 'circle' | 'tree';
+
+/** Editor for physics-laid-out graphs: nodes repel, links pull, and layout settles by itself. */
+export class ForceEditor extends Editor {
+  /** How nodes are drawn (silhouette and fill style); the renderer reads it every frame. */
+  look: NodeLook = { ...DEFAULT_LOOK };
+
+  get shape() { return shapeFor(this.look.shape); }
+  readonly sim = new Simulation(this.graph);
+
+  setForces(forces: Partial<Forces>): void {
+    Object.assign(this.sim.forces, forces);
+    this.sim.reheat(.5);
+  }
+
+  /** Turns the physics on or off. Off freezes nodes in place (dragging still works), handy for drawing networks by hand. */
+  setPhysics(on: boolean): void {
+    if (this.sim.enabled === on) return;
+    this.sim.enabled = on;
+    if (on) this.sim.reheat(.5);
+    else for (const n of this.graph.nodes) n.vx = n.vy = 0;
+  }
+
+  /** Arranges nodes once, even while physics is off: 'force' settles the simulation, 'circle' spreads them on a ring. Pinned nodes stay put. */
+  arrange(layout: ArrangeLayout = 'force'): void {
+    const nodes = this.graph.nodes.filter(n => !n.pinned);
+    if (layout === 'tree') {
+      treeLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
+    } else if (layout === 'circle') {
+      const r = Math.max(90, nodes.length * 26 / (2 * Math.PI));
+      nodes.forEach((n, i) => {
+        const a = (i / nodes.length) * 2 * Math.PI - Math.PI / 2;
+        n.x = Math.cos(a) * r; n.y = Math.sin(a) * r; n.vx = n.vy = 0;
+      });
+    } else {
+      const was = this.sim.enabled;
+      this.sim.enabled = true;
+      this.sim.alpha = 1;
+      for (let i = 0; i < 400; i++) this.sim.tick();
+      this.sim.enabled = was;
+      if (!was) for (const n of this.graph.nodes) n.vx = n.vy = 0;
+    }
+    this.fitView();
+    this.emitChange();
+  }
+
+  /** Marks a node as the tree root used by `arrange('tree')` (only one at a time); pass `null`, or the current root, to clear it. With `requireRoot` the root can only be moved, never cleared. */
+  setRoot(id: NodeId | null): void {
+    const target = id === null ? undefined : this.graph.nodes.find(n => n.id === id);
+    if (this.requireRoot && (!target || target.kind === ROOT_KIND)) return;
+    for (const n of this.graph.nodes) {
+      if (n.kind === ROOT_KIND && n.id !== id) this.updateNode(n.id, { kind: null });
+    }
+    if (target) this.updateNode(target.id, { kind: target.kind === ROOT_KIND ? null : ROOT_KIND });
+  }
+
+  /** Keeps a root in the graph at all times: when it is deleted another node is promoted, and an empty graph gets a new root node. */
+  setRequireRoot(on: boolean): void {
+    if (this.requireRoot === on) return;
+    this.requireRoot = on;
+    if (on && this.ensureRoot()) this.emitChange();
+  }
+
+  private requireRoot = false;
+
+  /** Returns true when it had to change the graph. */
+  private ensureRoot(): boolean {
+    const { nodes } = this.graph;
+    if (nodes.some(n => n.kind === ROOT_KIND)) return false;
+    const empty = !nodes.length;
+    const node = nodes[0] ?? this.graph.addNode({ x: 0, y: 0 });
+    if (empty) node.label = 'Root';
+    node.kind = ROOT_KIND;
+    return true;
+  }
+
+  override loadGraph(data: GraphData): void {
+    super.loadGraph(data);
+    if (this.requireRoot) this.ensureRoot();
+  }
+
+  protected override emitChange(): void {
+    if (this.requireRoot) this.ensureRoot();
+    super.emitChange();
+  }
+
+  togglePin(node: GraphNode): void {
+    node.pinned = !node.pinned;
+    this.emitChange();
+  }
+
+  protected override relayout(strength: number): void {
+    this.sim.reheat(strength);
+  }
+
+  override dragStart(_node: GraphNode): void {
+    this.sim.reheat(.3);
+  }
+
+  protected override nodeDoubleClick(node: GraphNode): void {
+    this.togglePin(node);
+  }
+}

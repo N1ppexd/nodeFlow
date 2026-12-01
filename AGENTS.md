@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Reusable TypeScript node-graph editor library (canvas core + thin React wrappers) with a Vite demo app. Two flavours: `ForceGraph` (physics-simulated) and `FlowChart` (no physics, layered auto-layout, shapes by node kind). Intended uses: procedural generation, NPC behaviour, tutorial flows, code/system flow design. Not a git repo.
+Reusable TypeScript node-graph editor library (canvas core + thin React wrappers) with a Vite demo app. Two flavours: `NodeGraph` (physics-simulated by default) and `FlowChart` (no physics, layered auto-layout, shapes by node kind). Intended uses: procedural generation, NPC behaviour, tutorial flows, code/system flow design. Git repo (GitHub: N1ppexd/nodeFlow); no `gh` CLI in the dev environment, so open PRs via the compare URL.
 
 ## Commands
 - `npm run dev` – demo app (Vite). Only one dev server per project is allowed (vite lock); reuse the running one or pass `--bypass-lock`.
@@ -13,15 +13,14 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 ## Architecture (`src/`)
 - `core/` – DOM-free: `types.ts`, `graph.ts` (`Graph`, `nodeToData`/`linkToData`, JSON deep-clones `data`), `format.ts` (text format), `viewport.ts`.
 - `canvas/` – shared by both flavours: `editor.ts` (abstract `Editor`, `NodeShape` strategy with `size/hit/boundary`; overridable hooks `relayout`, `dragStart`, `dragTo`, `doubleClick`, `nodeDoubleClick`, `keyDown`; events `change`, `selection`, `nodeclick`, `contextmenu`), `renderer.ts` (abstract; draws links, subclasses draw nodes), `interaction.ts` (mouse/keyboard), `view.ts` (`mountView`).
-- `force/` – `ForceEditor`, circle shape, `ForceRenderer`, `ForceGraph.tsx`.
+- `graph/` – `ForceEditor` (`look` = `{shape, style}` read by the renderer each frame; `shape` getter from `shapeFor`), `shape.ts` (circle/box silhouettes, `traceNode`), `ForceRenderer`, `NodeGraph.tsx` (props `nodeShape`, `nodeStyle`, `nodeColor`). Flowchart shapes are still kind-driven and not configurable.
 - `flowchart/` – `FlowEditor`, `flowShape` (box/diamond/pill/parallelogram), `FlowRenderer`, `layout.ts` (layered, `TB`/`LR`), `validate.ts`, `run.ts` (pure `FlowRunner`; `FlowEditor` wraps it with `runStart/runStep/runStop/onRun` and the renderer highlights the path), `FlowChart.tsx`.
 - `react/shared.tsx` – `useGraphView`, `graphHandle`, `GraphCanvas`, `GraphProps`.
-- `common.ts` is the shared public API, re-exported by `force/index.ts` and `flowchart/index.ts`; `src/index.ts` re-exports both.
-- Entry points: `.`, `./force`, `./flowchart` (see `vite.lib.config.ts` and the `package.json` exports map). Keep chunks separate: flowchart must not pull in physics, force must not pull in layout. Add new public exports to `common.ts` or the flavour's `index.ts`.
-- `demo/` – `App.tsx` + `style.css`. All demo styles live in `style.css` (design tokens, `.btn`, `.segmented`, `.switch`, `.section`, `.chip`, `.popup`, ...); don't inline styles.
+- `common.ts` is the shared public API, re-exported by `graph/index.ts` and `flowchart/index.ts`; `src/index.ts` re-exports both.
+- Entry points: `.`, `./graph`, `./flowchart` (see `vite.lib.config.ts` and the `package.json` exports map). Keep chunks separate: flowchart must not pull in physics, force must not pull in layout. Add new public exports to `common.ts` or the flavour's `index.ts`.
+- `demo/` – tabs: Node graph, Flowchart, Mind map. The mind map is a `NodeGraph` with `physics={false}`, `directed={false}` and `requireRoot` (library option: `ForceEditor.setRequireRoot`; keeps a `ROOT_KIND` node at all times). The context menu hides root deletion; "Add child" adds a linked node then `arrange('tree')`. `App.tsx` holds only the graph components, their props/callbacks and the handle refs; UI lives in `demo/components/` (`TopBar`, `ContextMenu`, `LayoutPanel`, `RunPanel`, `SelectedPanel`, `DataPanels`, `NodePopup`, `JsonPanel`, `ui`), tabs/shortcuts in `tabs.ts`, sample text in `examples.ts`. Always-rendered panels must take the ref (or a getter), not `ref.current` captured at render, because the handle is still null on the first render. All demo styles live in `style.css` (design tokens, `.btn`, `.segmented`, `.switch`, `.section`, `.chip`, `.popup`, ...); don't inline styles.
 
 ## Data model and conventions
-- Node: `id`, `label`, optional `kind`, `data` (arbitrary JSON), `x`/`y`, `pinned`. Link: `source`, `target`, `directed`, optional `label`.
 - Node: `id`, `label`, optional `kind`, `weight`, `data` (arbitrary JSON), `x`/`y`, `pinned`. Link: `source`, `target`, `directed`, optional `label`, `weight`.
 - Weights are a node-graph (force) feature only: `Editor.supportsWeights` is false in `FlowEditor`, which strips weights in `loadGraph`; the flowchart renderer never draws them. Weights are edited via `weightSelected()` / W key / `updateNode(id, {weight})`.
 - Text format: `A -> B`, `A -> B | label` (label applies to the last link on the line), `A :: kind`, `A = {json}`, weights `A -> B [5]`, `A -> B | Yes [5]`, node `A [3]`. A label that itself ends in `[n]`/`[]` is serialised with a trailing ` []` escape marker. `= {json}` is matched before comment stripping; the pipe regex excludes `:`.

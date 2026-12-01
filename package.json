@@ -1,5 +1,5 @@
 {
-  "name": "force-node-graph",
+  "name": "nodeflow",
   "version": "0.1.0",
   "description": "Interactive node graph editor: a physics-driven force graph and a static flowchart, framework-agnostic core with React components.",
   "type": "module",
@@ -12,10 +12,10 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
-    "./force": {
-      "types": "./dist/force/index.d.ts",
-      "import": "./dist/force.js",
-      "require": "./dist/force.cjs"
+    "./graph": {
+      "types": "./dist/graph/index.d.ts",
+      "import": "./dist/graph.js",
+      "require": "./dist/graph.cjs"
     },
     "./flowchart": {
       "types": "./dist/flowchart/index.d.ts",
