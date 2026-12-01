@@ -1,6 +1,6 @@
 import { Editor } from '../canvas/editor';
-import type { GraphNode, NodeId } from '../core/types';
-import { circleShape } from './shape';
+import type { GraphData, GraphNode, NodeId } from '../core/types';
+import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape';
 import { Simulation, type Forces } from './simulation';
 import { treeLayout, ROOT_KIND } from './tree';
 
@@ -8,7 +8,10 @@ export type ArrangeLayout = 'force' | 'circle' | 'tree';
 
 /** Editor for physics-laid-out graphs: nodes repel, links pull, and layout settles by itself. */
 export class ForceEditor extends Editor {
-  readonly shape = circleShape;
+  /** How nodes are drawn (silhouette and fill style); the renderer reads it every frame. */
+  look: NodeLook = { ...DEFAULT_LOOK };
+
+  get shape() { return shapeFor(this.look.shape); }
   readonly sim = new Simulation(this.graph);
 
   setForces(forces: Partial<Forces>): void {
@@ -28,7 +31,7 @@ export class ForceEditor extends Editor {
   arrange(layout: ArrangeLayout = 'force'): void {
     const nodes = this.graph.nodes.filter(n => !n.pinned);
     if (layout === 'tree') {
-      treeLayout(this.graph, n => !!n.pinned);
+      treeLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
     } else if (layout === 'circle') {
       const r = Math.max(90, nodes.length * 26 / (2 * Math.PI));
       nodes.forEach((n, i) => {
@@ -47,13 +50,44 @@ export class ForceEditor extends Editor {
     this.emitChange();
   }
 
-  /** Marks a node as the tree root used by `arrange('tree')` (only one at a time); pass `null`, or the current root, to clear it. */
+  /** Marks a node as the tree root used by `arrange('tree')` (only one at a time); pass `null`, or the current root, to clear it. With `requireRoot` the root can only be moved, never cleared. */
   setRoot(id: NodeId | null): void {
+    const target = id === null ? undefined : this.graph.nodes.find(n => n.id === id);
+    if (this.requireRoot && (!target || target.kind === ROOT_KIND)) return;
     for (const n of this.graph.nodes) {
       if (n.kind === ROOT_KIND && n.id !== id) this.updateNode(n.id, { kind: null });
     }
-    const node = id === null ? undefined : this.graph.nodes.find(n => n.id === id);
-    if (node) this.updateNode(node.id, { kind: node.kind === ROOT_KIND ? null : ROOT_KIND });
+    if (target) this.updateNode(target.id, { kind: target.kind === ROOT_KIND ? null : ROOT_KIND });
+  }
+
+  /** Keeps a root in the graph at all times: when it is deleted another node is promoted, and an empty graph gets a new root node. */
+  setRequireRoot(on: boolean): void {
+    if (this.requireRoot === on) return;
+    this.requireRoot = on;
+    if (on && this.ensureRoot()) this.emitChange();
+  }
+
+  private requireRoot = false;
+
+  /** Returns true when it had to change the graph. */
+  private ensureRoot(): boolean {
+    const { nodes } = this.graph;
+    if (nodes.some(n => n.kind === ROOT_KIND)) return false;
+    const empty = !nodes.length;
+    const node = nodes[0] ?? this.graph.addNode({ x: 0, y: 0 });
+    if (empty) node.label = 'Root';
+    node.kind = ROOT_KIND;
+    return true;
+  }
+
+  override loadGraph(data: GraphData): void {
+    super.loadGraph(data);
+    if (this.requireRoot) this.ensureRoot();
+  }
+
+  protected override emitChange(): void {
+    if (this.requireRoot) this.ensureRoot();
+    super.emitChange();
   }
 
   togglePin(node: GraphNode): void {

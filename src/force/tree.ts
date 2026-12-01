@@ -12,7 +12,9 @@ export const ROOT_KIND = 'root';
  * Roots are nodes marked with kind `root`, then nodes without incoming directed links, then the best-connected node of each component;
  * links that don't belong to the spanning tree are simply drawn across.
  */
-export function treeLayout(graph: Graph, skip: (n: GraphNode) => boolean = () => false): void {
+export function treeLayout(
+  graph: Graph, skip: (n: GraphNode) => boolean = () => false, width: (n: GraphNode) => number = () => 0,
+): void {
   const nodes = graph.nodes;
   const adj = new Map<GraphNode, GraphNode[]>();
   const incoming = new Set<GraphNode>();
@@ -30,7 +32,9 @@ export function treeLayout(graph: Graph, skip: (n: GraphNode) => boolean = () =>
       const kids = adj.get(n)!.filter(k => !seen.has(k));
       for (const k of kids) seen.add(k);
       const xs = kids.map(k => walk(k, depth + 1));
-      const x = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : (next++) * GAP_X;
+      let x: number;
+      if (xs.length) x = (xs[0] + xs[xs.length - 1]) / 2;
+      else { const slot = width(n) + GAP_X; x = next + slot / 2; next += slot; }
       if (!skip(n)) { n.x = x; n.y = depth * GAP_Y; n.vx = n.vy = 0; }
       return x;
     };
@@ -45,6 +49,6 @@ export function treeLayout(graph: Graph, skip: (n: GraphNode) => boolean = () =>
   let offset = 0;
   for (const root of order) {
     if (seen.has(root)) continue;
-    offset = placeTree(root, offset) + 1;
+    offset = placeTree(root, offset) + GAP_X;
   }
 }

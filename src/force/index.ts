@@ -4,5 +4,7 @@ export type { ForceGraphHandle, ForceGraphProps } from './ForceGraph';
 export { mountForceGraph } from './view';
 export { ForceEditor } from './editor';
 export type { ArrangeLayout } from './editor';
+export type { NodeShapeKind, NodeStyle } from './shape';
 export { DEFAULT_FORCES } from './simulation';
+export { ROOT_KIND } from './tree';
 export type { Forces } from './simulation';

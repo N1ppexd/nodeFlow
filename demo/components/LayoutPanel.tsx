@@ -1,0 +1,93 @@
+import type { FlowChartHandle, FlowIssue, Forces, ForceGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
+import { Section, Slider, Switch } from './ui';
+
+function Choice<T extends string>({ value, options, onChange }: { value: T; options: T[]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented">
+      {options.map(o => <button key={o} className={o === value ? 'is-active' : ''} onClick={() => onChange(o)}>{o}</button>)}
+    </div>
+  );
+}
+
+// ForceGraph: the `nodeShape`, `nodeStyle` and `nodeColor` props (no colour = default, coloured by group)
+export function NodeStylePanel({ shape, setShape, style, setStyle, color, setColor }: {
+  shape: NodeShapeKind; setShape: (s: NodeShapeKind) => void; style: NodeStyle; setStyle: (s: NodeStyle) => void;
+  color: string | undefined; setColor: (c: string | undefined) => void;
+}) {
+  return (
+    <Section title="Node style">
+      <Choice value={shape} options={['circle', 'box', 'rounded']} onChange={setShape} />
+      <Choice value={style} options={['filled', 'outline']} onChange={setStyle} />
+      <Switch checked={color !== undefined} onChange={on => setColor(on ? '#ff5555' : undefined)}>Custom colour</Switch>
+      {color !== undefined && <input type="color" className="color-input" value={color} onChange={e => setColor(e.target.value)} />}
+    </Section>
+  );
+}
+
+// ForceGraph: the `forces` and `physics` props, plus the arrange() handle method
+export function ForceLayoutPanel({ force, forces, setForces, physics, setPhysics }: {
+  force: { current: ForceGraphHandle | null }; forces: Forces; setForces: (f: Forces) => void;
+  physics: boolean; setPhysics: (on: boolean) => void;
+}) {
+  const set = (key: keyof Forces) => (v: number) => setForces({ ...forces, [key]: v });
+  return (
+    <Section title="Physics">
+      <Switch checked={physics} onChange={setPhysics}>Physics enabled</Switch>
+      {physics && (
+        <>
+          <Slider label="Repulsion" value={forces.repel} min={0} max={3000} onChange={set('repel')} />
+          <Slider label="Link length" value={forces.linkDistance} min={20} max={300} onChange={set('linkDistance')} />
+          <Slider label="Link strength" value={forces.linkStrength} min={0} max={0.1} step={0.001}
+            format={v => v.toFixed(3)} onChange={set('linkStrength')} />
+          <Slider label="Center pull" value={forces.centerStrength} min={0} max={0.1} step={0.001}
+            format={v => v.toFixed(3)} onChange={set('centerStrength')} />
+        </>
+      )}
+      <div className="grid-2">
+        <button className="btn" onClick={() => force.current?.arrange('force')}>Arrange ✻</button>
+        <button className="btn" onClick={() => force.current?.arrange('circle')}>Arrange ○</button>
+        <button className="btn" onClick={() => force.current?.arrange('tree')}>Arrange tree</button>
+        <button className="btn" onClick={() => force.current?.fitView()}>Fit view</button>
+      </div>
+    </Section>
+  );
+}
+
+// Mind map = ForceGraph with physics off; the tree layout fans branches out from the root
+export function MindMapPanel({ mind, reset }: { mind: { current: ForceGraphHandle | null }; reset: () => void }) {
+  return (
+    <Section title="Layout">
+      <p className="hint-text">Right-click a node to add a child. The root can't be deleted.</p>
+      <div className="grid-2">
+        <button className="btn" onClick={() => mind.current?.arrange('tree')}>Arrange tree</button>
+        <button className="btn" onClick={() => mind.current?.fitView()}>Fit view</button>
+        <button className="btn" onClick={reset}>New map</button>
+      </div>
+    </Section>
+  );
+}
+
+// FlowChart: autoLayout(), validate() and the `grid` prop
+export function FlowLayoutPanel({ flow, grid, setGrid, issues, setIssues }: {
+  flow: { current: FlowChartHandle | null }; grid: number; setGrid: (g: number) => void;
+  issues: FlowIssue[] | null; setIssues: (i: FlowIssue[] | null) => void;
+}) {
+  return (
+    <Section title="Layout">
+      <div className="grid-2">
+        <button className="btn" onClick={() => flow.current?.autoLayout('TB')}>Arrange ↓</button>
+        <button className="btn" onClick={() => flow.current?.autoLayout('LR')}>Arrange →</button>
+      </div>
+      <div className="grid-2">
+        <button className="btn" onClick={() => flow.current?.fitView()}>Fit view</button>
+        <button className="btn" onClick={() => setIssues(flow.current?.validate() ?? null)}>Validate</button>
+      </div>
+      <Switch checked={grid > 0} onChange={on => setGrid(on ? 10 : 0)}>Snap to grid</Switch>
+      {issues && (issues.length ? (
+        <ul className="issues">
+          {issues.map((i, n) => <li key={n} className={`issue issue--${i.level}`}>{i.message}</li>)}
+        </ul>
+      ) : <p className="hint-text">No problems found.</p>)}
+    </Section>
+  );
+}
