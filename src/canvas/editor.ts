@@ -323,7 +323,38 @@ export abstract class Editor {
 
   /** Link geometry centre to centre, including any bend points. Subclasses may route around nodes. */
   linkPoints(l: GraphLink): Point[] {
-    return [l.s, l.t];
+    if (l.s === l.t) return this.loopPoints(l);
+    const same = this.graph.links.filter(o => (o.s === l.s && o.t === l.t) || (o.s === l.t && o.t === l.s));
+    if (same.length < 2) return [l.s, l.t];
+    // Parallel links fan out as curves; the side is fixed by node id order so opposite links separate too
+    const flip = String(l.s.id) > String(l.t.id) ? -1 : 1;
+    const off = (same.indexOf(l) - (same.length - 1) / 2) * 36 * flip;
+    const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, len = Math.hypot(dx, dy) || 1;
+    const cx = (l.s.x + l.t.x) / 2 - dy / len * off, cy = (l.s.y + l.t.y) / 2 + dx / len * off;
+    if (!off) return [l.s, l.t];
+    const pts: Point[] = [l.s];
+    for (let i = 1; i < 12; i++) {
+      const t = i / 12, u = 1 - t;
+      pts.push({ x: u * u * l.s.x + 2 * u * t * cx + t * t * l.t.x, y: u * u * l.s.y + 2 * u * t * cy + t * t * l.t.y });
+    }
+    pts.push(l.t);
+    return pts;
+  }
+
+  /** A link from a node to itself: a loop above the node (larger for each further loop), starting and ending just outside its border. */
+  private loopPoints(l: GraphLink): Point[] {
+    const n = l.s, { w, h } = this.shape.size(n);
+    const idx = this.graph.links.filter(o => o.s === n && o.t === n).indexOf(l);
+    const r = Math.max(w, h) / 2, R = (r * .6 + 10) * (1 + idx * .6);
+    const cx = n.x, cy = n.y - r - R * .5;
+    const out: Point[] = [];
+    // Walk the circle from the right-hand crossing with the node, over the top, to the left-hand crossing
+    for (let i = 0; i <= 40; i++) {
+      const a = Math.PI / 2 - i / 40 * 2 * Math.PI;
+      const p = { x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R };
+      if (!this.shape.hit(n, p.x, p.y)) out.push(p);
+    }
+    return [n, ...out, n];
   }
 
   pickEdge(sx: number, sy: number): GraphLink | null {

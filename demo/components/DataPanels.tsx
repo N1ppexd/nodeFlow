@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { randomGraphData, type GraphData, type GraphHandle } from '../../src';
 import { DEFAULT_COUNT, MINDMAP_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
+import { GRAPH_EXAMPLES } from '../graph_examples';
 import type { Mode } from '../tabs';
 import { Section, Switch } from './ui';
 
@@ -22,6 +23,7 @@ export function OptionsPanel({ popupOn, setPopupOn, directed, setDirected }: {
 // Loads graphs: new `data` objects (random) or text through the handle's loadText()
 export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => GraphHandle | null; setData: (d: GraphData) => void }) {
   const [count, setCount] = useState(DEFAULT_COUNT);
+  const [classic, setClassic] = useState(Object.keys(GRAPH_EXAMPLES)[0]);
   const generate = () => setData(randomGraphData(Math.min(5000, Math.max(1, count || DEFAULT_COUNT))));
   const example = { force: WEIGHTED_EXAMPLE, flowchart: ROUTING_EXAMPLE, mindmap: MINDMAP_EXAMPLE }[mode];
   const exampleLabel = { force: 'Weighted example', flowchart: 'Routing example', mindmap: 'Example map' }[mode];
@@ -38,6 +40,14 @@ export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => G
       <div className="grid-2">
         <button className="btn" onClick={() => attempt(() => api()?.loadText(example), 'Could not parse')}>{exampleLabel}</button>
       </div>
+      {mode === 'force' && (
+        <div className="row">
+          <select className="field" value={classic} aria-label="Classical graph" onChange={e => setClassic(e.target.value)}>
+            {Object.keys(GRAPH_EXAMPLES).map(name => <option key={name}>{name}</option>)}
+          </select>
+          <button className="btn" onClick={() => attempt(() => api()?.loadText(GRAPH_EXAMPLES[classic]), 'Could not parse')}>Load</button>
+        </div>
+      )}
     </Section>
   );
 }

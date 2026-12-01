@@ -195,7 +195,7 @@ A -> B [5]        # link weight (also: A -> B | Yes [5])
 A [3]             # node weight
 ```
 
-`A -> B` and `B -> A` can coexist; any other duplicate link between the same two nodes is ignored.
+In `FlowChart`, `A -> B` and `B -> A` can coexist; any other duplicate link between the same two nodes is ignored. `NodeGraph` is a multigraph: any number of links may join the same two nodes, drawn as separate curves, and a node may link to itself (`A -> A`, drawn as a loop).
 
 ## Flowchart extras
 

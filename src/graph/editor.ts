@@ -14,6 +14,11 @@ export class ForceEditor extends Editor {
   get shape() { return shapeFor(this.look.shape); }
   readonly sim = new Simulation(this.graph);
 
+  constructor(...args: ConstructorParameters<typeof Editor>) {
+    super(...args);
+    this.graph.multi = true;
+  }
+
   setForces(forces: Partial<Forces>): void {
     Object.assign(this.sim.forces, forces);
     this.sim.reheat(.5);

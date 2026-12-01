@@ -26,6 +26,8 @@ export const validWeight = (w: unknown): number | undefined => (typeof w === 'nu
 export class Graph {
   nodes: GraphNode[] = [];
   links: GraphLink[] = [];
+  /** Multigraph: allow any number of links between the same two nodes. */
+  multi = false;
 
   setData(data: GraphData): void {
     const byId = new Map<GraphNode['id'], GraphNode>();
@@ -72,10 +74,10 @@ export class Graph {
     return node;
   }
 
-  /** Opposite directed links (A->B and B->A) may coexist; any other duplicate of a pair is rejected. */
+  /** Opposite directed links (A->B and B->A) may coexist; any other duplicate of a pair is rejected unless `multi` is set. */
   addLink(a: GraphNode, b: GraphNode, directed = false): GraphLink | null {
-    if (a === b) return null;
-    const duplicate = this.links.some(l => {
+    if (a === b && !this.multi) return null;
+    const duplicate = !this.multi && this.links.some(l => {
       const samePair = (l.s === a && l.t === b) || (l.s === b && l.t === a);
       return samePair && (!directed || !l.directed || (l.s === a && l.t === b));
     });
