@@ -4,6 +4,7 @@ import {
   type FlowChartHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle, type NodeData, type NodeId, type Selection, type ContextMenuInfo,
 } from '../src';
 
+// To add another kind of graph: extend Mode, add an entry to TABS, and add its canvas to `views` in App.
 type Mode = 'force' | 'flowchart';
 
 const KINDS: [string, string][] = [['', 'Process'], ['start', 'Start'], ['end', 'End'], ['decision', 'Decision'], ['io', 'Input / output']];
@@ -82,6 +83,17 @@ const FLOW_SHORTCUTS: [string, string][] = [
   ['L', 'Label selected edge (or double-click it)'],
 ];
 
+interface GraphTab {
+  id: Mode;
+  label: string;
+  shortcuts: [string, string][];
+}
+
+const TABS: GraphTab[] = [
+  { id: 'force', label: 'Node graph', shortcuts: [...SHORTCUTS, ...FORCE_SHORTCUTS] },
+  { id: 'flowchart', label: 'Flowchart', shortcuts: [...SHORTCUTS, ...FLOW_SHORTCUTS] },
+];
+
 export function App() {
   const force = useRef<GraphHandle>(null);
   const flow = useRef<FlowChartHandle>(null);
@@ -98,6 +110,7 @@ export function App() {
   const [directed, setDirected] = useState(true);
   const [mode, setMode] = useState<Mode>('force');
   const [json, setJson] = useState<string | null>(null); // null = hidden
+  const [helpOpen, setHelpOpen] = useState(false);
   const [grid, setGrid] = useState(10);
   const [popupOn, setPopupOn] = useState(true);
   const [popup, setPopup] = useState<{ id: NodeId; x: number; y: number } | null>(null);
@@ -223,27 +236,48 @@ export function App() {
     return [['Add node here', () => h.addNodeAt(m.world)], ['Select all', () => h.selectAll()]];
   };
 
+  const views: Record<Mode, ReactNode> = {
+    force: <ForceGraph ref={force} {...shared} forces={forces} directed={directed} />,
+    flowchart: (
+      <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
+        onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
+    ),
+  };
+
   return (
     <>
-      {mode === 'force' ? (
-        <ForceGraph ref={force} {...shared} forces={forces} directed={directed} />
-      ) : (
-        <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
-          onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
+      {views[mode]}
+
+      <nav className="tabs segmented" role="tablist" aria-label="Graph type">
+        {TABS.map(t => (
+          <button key={t.id} role="tab" aria-selected={mode === t.id} className={mode === t.id ? 'is-active' : ''}
+            onClick={() => switchMode(t.id)}>{t.label}</button>
+        ))}
+      </nav>
+
+      <button className={`btn help-toggle${helpOpen ? ' is-active' : ''}`} aria-expanded={helpOpen}
+        onClick={() => setHelpOpen(o => !o)}>Shortcuts</button>
+      {helpOpen && (
+        <aside className="help">
+          <dl className="shortcuts">
+            {(TABS.find(t => t.id === mode)?.shortcuts ?? []).map(([key, what]) => (
+              <div key={key} className="shortcuts__row">
+                <dt><kbd>{key}</kbd></dt>
+                <dd>{what}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
       )}
 
       <aside className="panel">
         <header className="panel__header">
-          <h1 className="panel__title">Node Graph</h1>
+          <h1 className="panel__title">{TABS.find(t => t.id === mode)?.label}</h1>
           <span className="chip">{edits} edits</span>
         </header>
 
         <div className="panel__scroll">
-          <Section title="Mode">
-            <div className="segmented" role="group" aria-label="Mode">
-              <button className={mode === 'force' ? 'is-active' : ''} onClick={() => switchMode('force')}>Node graph</button>
-              <button className={mode === 'flowchart' ? 'is-active' : ''} onClick={() => switchMode('flowchart')}>Flowchart</button>
-            </div>
+          <Section title={mode === 'force' ? 'Physics' : 'Layout'}>
             {mode === 'force' ? (
               <>
                 <Slider label="Repulsion" value={forces.repel} min={0} max={3000} onChange={setForce('repel')} />
@@ -418,17 +452,6 @@ export function App() {
               }
               e.target.value = '';
             }} />
-          </Section>
-
-          <Section title="Shortcuts" open={false}>
-            <dl className="shortcuts">
-              {(mode === 'flowchart' ? [...SHORTCUTS, ...FLOW_SHORTCUTS] : [...SHORTCUTS, ...FORCE_SHORTCUTS]).map(([key, what]) => (
-                <div key={key} style={{ display: 'contents' }}>
-                  <dt><kbd>{key}</kbd></dt>
-                  <dd>{what}</dd>
-                </div>
-              ))}
-            </dl>
           </Section>
         </div>
 
