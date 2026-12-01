@@ -10,6 +10,31 @@ const KINDS: [string, string][] = [['', 'Process'], ['start', 'Start'], ['end', 
 
 const DEFAULT_COUNT = 5;
 
+// Link weights are distances; node weights are costs for a traversal to play with
+const WEIGHTED_EXAMPLE = `S [0]
+A [2]
+B [3]
+S - A [7]
+S - B [2]
+A - B [3]
+A - C [1]
+B - D [5]
+C - T [4]
+D - T [2]
+C - D [6]`;
+
+// The Skip link jumps over the middle steps and has to bend around them
+const ROUTING_EXAMPLE = `Start :: start
+Start -> Load
+Load -> Check
+Check :: decision
+Check -> Save | Yes
+Check -> Fail | No
+Save -> Done
+Fail -> Done
+Done :: end
+Start -> Done | Skip [9]`;
+
 function Section({ title, open = true, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
     <details className="section" open={open}>
@@ -38,6 +63,7 @@ const SHORTCUTS: [string, string][] = [
   ['Delete', 'Remove selection'],
   ['F2', 'Rename node'],
   ['D', 'Toggle arrow'],
+  ['W', 'Set weight of selected link / node'],
   ['R', 'Reverse edge'],
   ['Wheel', 'Zoom'],
   ['Drag', 'Move node / pan'],
@@ -251,6 +277,10 @@ export function App() {
                   <input className="field" value={selection.node.label ?? ''}
                     onChange={e => api()?.updateNode(selection.node!.id, { label: e.target.value })} />
                 </label>
+                <label className="field-label">Weight
+                  <input className="field" type="number" step="any" value={selection.node.weight ?? ''} placeholder="none"
+                    onChange={e => api()?.updateNode(selection.node!.id, { weight: e.target.value === '' ? null : +e.target.value })} />
+                </label>
                 {mode === 'flowchart' && (
                   <label className="field-label">Kind
                     <select className="field" value={KINDS.some(([k]) => k === (selection.node!.kind ?? '')) ? selection.node.kind ?? '' : ''}
@@ -268,12 +298,19 @@ export function App() {
                 <button className="btn btn--primary" onClick={applyNodeData}>Apply data</button>
               </>
             ) : selection.link ? (
-              mode === 'flowchart' ? (
-                <label className="field-label">Link label
-                  <input className="field" value={selection.link.label ?? ''} placeholder="e.g. Yes"
-                    onChange={e => api()?.labelSelectedEdge(e.target.value)} />
+              <>
+                {mode === 'flowchart' && (
+                  <label className="field-label">Link label
+                    <input className="field" value={selection.link.label ?? ''} placeholder="e.g. Yes"
+                      onChange={e => api()?.labelSelectedEdge(e.target.value)} />
+                  </label>
+                )}
+                <label className="field-label">Link weight
+                  <input className="field" type="number" step="any" value={selection.link.weight ?? ''} placeholder="none"
+                    onChange={e => api()?.weightSelected(e.target.value === '' ? null : +e.target.value)} />
                 </label>
-              ) : <p className="hint-text">Link {selection.link.source} {selection.link.directed ? '→' : '–'} {selection.link.target}</p>
+                <p className="hint-text">Link {selection.link.source} {selection.link.directed ? '→' : '–'} {selection.link.target}</p>
+              </>
             ) : (
               <p className="hint-text">Select a node or link to edit it.</p>
             )}
@@ -286,6 +323,7 @@ export function App() {
               <button className="btn" onClick={() => api()?.renameSelected()}>Rename</button>
               <button className="btn" onClick={() => api()?.toggleDirected()}>Toggle arrow</button>
               <button className="btn" onClick={() => api()?.reverseSelectedEdge()}>Reverse edge</button>
+              <button className="btn" onClick={() => api()?.weightSelected()}>Set weight</button>
             </div>
             <label className="switch">
               <input type="checkbox" checked={popupOn} onChange={e => { setPopupOn(e.target.checked); setPopup(null); }} />
@@ -305,6 +343,10 @@ export function App() {
                 onChange={e => setCount(+e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && generate()} />
               <button className="btn" onClick={generate}>Random graph</button>
+            </div>
+            <div className="grid-2">
+              <button className="btn" onClick={() => attempt(() => api()?.loadText(WEIGHTED_EXAMPLE), 'Could not parse')}>Weighted example</button>
+              <button className="btn" onClick={() => attempt(() => api()?.loadText(ROUTING_EXAMPLE), 'Could not parse')}>Routing example</button>
             </div>
           </Section>
 
@@ -355,6 +397,7 @@ export function App() {
           <div className="popup__head">
             <strong>{selection.node.label}</strong>
             {selection.node.kind && <span className="chip">{selection.node.kind}</span>}
+            {selection.node.weight !== undefined && <span className="chip">weight {selection.node.weight}</span>}
             <button className="btn btn--small" onClick={() => setPopup(null)} aria-label="Close">✕</button>
           </div>
           <pre>{selection.node.data ? JSON.stringify(selection.node.data, null, 2) : 'No data'}</pre>

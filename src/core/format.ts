@@ -1,5 +1,8 @@
 import type { GraphData, NodeData } from './types';
 
+const WEIGHT = /\s*\[\s*(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*\]$/i;
+/** Written after a label that itself ends in "[...]" so it isn't read back as a weight. */
+const NO_WEIGHT = /\s*\[\]$/;
 const LINK_SEP = /\s*(<->|->|<-|--|-|,)\s*/;
 
 /**
@@ -7,6 +10,7 @@ const LINK_SEP = /\s*(<->|->|<-|--|-|,)\s*/;
  *   A - B            plain link            A -> B   arrow A to B        A <- B   arrow B to A
  *   A -> B | Yes     link with a label     A        lone node
  *   A @ x,y          fixed position        A: Title text
+ *   A -> B [5]       link weight (also "| Yes [5]")      A [3]   node weight
  *   A :: decision    node kind             A = {"hp": 10}   JSON data attached to the node
  */
 export function parseText(text: string, warnings?: string[]): GraphData {
@@ -35,6 +39,17 @@ export function parseText(text: string, warnings?: string[]): GraphData {
     let label: string | undefined;
     let body = line;
     if ((m = line.match(/^([^:|]+?)\s*\|\s*(.+)$/))) { body = m[1]; label = m[2].trim(); }
+    let weight: number | undefined;
+    const stripWeight = (s: string) => {
+      if (NO_WEIGHT.test(s)) return s.replace(NO_WEIGHT, '');
+      const w = s.match(WEIGHT);
+      if (!w) return s;
+      weight = +w[1];
+      return s.slice(0, w.index);
+    };
+    if (label !== undefined) label = stripWeight(label) || undefined;
+    // A trailing [n] on a title line ("A: Pick [2]") is part of the title
+    if (label === undefined && !/^[^:]+:(?!:)/.test(body)) body = stripWeight(body);
 
     if (label === undefined && (m = body.match(/^(.+?)\s*@\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)$/))) {
       const n = get(m[1].trim());
@@ -46,6 +61,7 @@ export function parseText(text: string, warnings?: string[]): GraphData {
     } else {
       // Splitting on a capture group yields [node, separator, node, separator, ...]
       const tokens = body.split(LINK_SEP).map(p => p.trim());
+      if (weight !== undefined && tokens.length === 1) get(tokens[0]).weight = weight;
       for (let i = 0; i < tokens.length; i += 2) {
         const a = tokens[i], sep = tokens[i + 1], b = tokens[i + 2];
         if (a) get(a);
@@ -53,7 +69,10 @@ export function parseText(text: string, warnings?: string[]): GraphData {
         if (!sep || !a || !b) continue;
         get(b);
         const last = i + 2 >= tokens.length - 1;
-        const extra = label !== undefined && last ? { label } : {};
+        const extra = {
+          ...(label !== undefined && last ? { label } : {}),
+          ...(weight !== undefined && last ? { weight } : {}),
+        };
         if (sep === '->') links.push({ source: a, target: b, directed: true, ...extra });
         else if (sep === '<-') links.push({ source: b, target: a, directed: true, ...extra });
         else links.push({ source: a, target: b, ...extra });
@@ -71,13 +90,15 @@ export function graphToText(data: GraphData): string {
     if (n.kind) lines.push(`${n.id} :: ${n.kind}`);
     if (n.data && Object.keys(n.data).length) lines.push(`${n.id} = ${JSON.stringify(n.data)}`);
     if (n.pinned) lines.push(`${n.id} @ ${n.x ?? 0},${n.y ?? 0}`);
+    if (n.weight !== undefined) lines.push(`${n.id} [${n.weight}]`);
   }
   const linked = new Set<unknown>();
   for (const l of data.links) {
-    lines.push(`${l.source} ${l.directed ? '->' : '-'} ${l.target}${l.label ? ` | ${l.label}` : ''}`);
+    const text = l.label && l.weight === undefined && (WEIGHT.test(l.label) || NO_WEIGHT.test(l.label)) ? `${l.label} []` : l.label;
+    lines.push(`${l.source} ${l.directed ? '->' : '-'} ${l.target}${text ? ` | ${text}` : ''}${l.weight !== undefined ? ` [${l.weight}]` : ''}`);
     linked.add(l.source); linked.add(l.target);
   }
-  const mentioned = new Set(lines.join('\n').split('\n').map(s => s.split(/\s*(?::|@|=)/)[0]));
+  const mentioned = new Set(lines.join('\n').split('\n').map(s => s.split(/\s*(?::|@|=|\[)/)[0]));
   data.nodes.filter(n => !linked.has(n.id) && !mentioned.has(String(n.id))).forEach(n => lines.push(String(n.id)));
   return lines.join('\n');
 }

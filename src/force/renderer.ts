@@ -20,6 +20,7 @@ export class ForceRenderer extends Renderer {
         ctx.fillStyle = '#ddd';
         ctx.fillText(n.label, n.x, n.y - nodeRadius(n) - 3 / v.k);
       }
+      this.drawNodeWeight(n, n.x, n.y + nodeRadius(n) + 9 / v.k);
     }
   }
 }

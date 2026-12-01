@@ -5,36 +5,23 @@ import type { FlowEditor } from './editor';
 import { FLOW_FONT, FLOW_KINDS, IO_SKEW, flowShape, shapeOf } from './shape';
 
 const COLORS = ['#5ab0ff', '#ff7a7a', '#7be08c', '#ffd166', '#c792ea', '#ff9e64'];
-const LABEL_FONT = '12px system-ui, sans-serif';
 
 export class FlowRenderer extends Renderer {
   protected override screenSizedArrows = false;
+
+  protected override linkText(l: GraphLink): string {
+    return [l.label, l.weight].filter(x => x !== undefined && x !== '').join(' · ');
+  }
 
   protected override drawLink(editor: Editor, l: GraphLink, focus: GraphNode | null): void {
     super.drawLink(editor, l, focus);
     const path = (editor as FlowEditor).runner?.state.path;
     if (path && path.some((id, i) => i && ((path[i - 1] === l.s.id && id === l.t.id) || (!l.directed && path[i - 1] === l.t.id && id === l.s.id)))) {
-      const a = editor.shape.boundary(l.s, l.t.x, l.t.y), b = editor.shape.boundary(l.t, l.s.x, l.s.y);
       this.ctx.strokeStyle = '#7be08c';
       this.ctx.lineWidth = 3;
-      this.ctx.beginPath(); this.ctx.moveTo(a.x, a.y); this.ctx.lineTo(b.x, b.y); this.ctx.stroke();
+      this.strokePath(this.linkPath(editor, l));
     }
-    if (!l.label) return;
-    const { ctx } = this;
-    const a = editor.shape.boundary(l.s, l.t.x, l.t.y);
-    const b = editor.shape.boundary(l.t, l.s.x, l.s.y);
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    ctx.font = LABEL_FONT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const w = ctx.measureText(l.label).width + 10;
-    ctx.fillStyle = '#14161c';
-    ctx.beginPath(); ctx.roundRect(mx - w / 2, my - 9, w, 18, 4); ctx.fill();
-    ctx.fillStyle = l === editor.selectedEdge ? '#ff9a9a' : '#cfd3e0';
-    ctx.fillText(l.label, mx, my + 1);
-    ctx.textBaseline = 'alphabetic';
   }
-
   protected drawNodes(editor: Editor, focus: GraphNode | null, near: Set<GraphNode>): void {
     const { ctx } = this;
     const { graph, selected } = editor;
@@ -60,6 +47,7 @@ export class FlowRenderer extends Renderer {
       ctx.font = FLOW_FONT;
       ctx.fillStyle = '#14161c';
       ctx.fillText(n.label, n.x, n.y + 1);
+      this.drawNodeWeight(n, n.x, n.y + h / 2 + 10);
       if (n.data && Object.keys(n.data).length) {
         // Marks nodes that carry extra data
         ctx.fillStyle = '#14161c';

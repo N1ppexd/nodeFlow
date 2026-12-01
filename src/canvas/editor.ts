@@ -1,6 +1,8 @@
-import { Graph, linkToData, nodeToData } from '../core/graph';
+import { Graph, linkToData, nodeToData, validWeight } from '../core/graph';
 import type { GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
 import { Viewport } from '../core/viewport';
+
+export interface Point { x: number; y: number }
 
 /** Geometry of a node: used for hit-testing, fitting the view and finding where links meet it. */
 export interface NodeShape {
@@ -23,6 +25,8 @@ export interface NodePatch {
   label?: string;
   kind?: string | null;
   data?: Record<string, unknown> | null;
+  /** `null` clears the weight. */
+  weight?: number | null;
 }
 
 /**
@@ -127,6 +131,7 @@ export abstract class Editor {
     if (patch.label !== undefined) node.label = patch.label;
     if (patch.kind !== undefined) node.kind = patch.kind ?? undefined;
     if (patch.data !== undefined) node.data = patch.data ? JSON.parse(JSON.stringify(patch.data)) : undefined;
+    if (patch.weight !== undefined) node.weight = validWeight(patch.weight);
     if (node === this.selected) this.emit('selection', this.getSelection());
     this.emitChange();
   }
@@ -145,6 +150,24 @@ export abstract class Editor {
     const next = label ?? this.promptText('Link label:', l.label ?? '');
     if (next === null) return;
     l.label = next || undefined;
+    this.afterLinkEdit();
+  }
+
+  /**
+   * Sets the weight of the selected link, or of the selected node when no link is selected.
+   * Prompts via promptText when `weight` is omitted; an empty answer or `null` clears it, text that isn't a number is ignored.
+   */
+  weightSelected(weight?: number | null): void {
+    const target = this.selectedEdge ?? this.selected;
+    if (this.readOnly || !target) return;
+    let next = weight;
+    if (next === undefined) {
+      const answer = this.promptText('Weight:', target.weight === undefined ? '' : String(target.weight));
+      if (answer === null) return;
+      next = answer.trim() === '' ? null : Number(answer);
+    }
+    if (next !== null && validWeight(next) === undefined) return;
+    target.weight = next ?? undefined;
     this.afterLinkEdit();
   }
 
@@ -214,6 +237,7 @@ export abstract class Editor {
     switch (key) {
       case 'Delete': case 'Backspace': this.deleteSelected(); return true;
       case 'F2': this.renameSelected(); return true;
+      case 'w': case 'W': this.weightSelected(); return true;
       case 'd': case 'D': this.toggleDirected(); return true;
       case 'r': case 'R': this.reverseSelectedEdge(); return true;
       default: return false;
@@ -231,12 +255,21 @@ export abstract class Editor {
     return null;
   }
 
+  /** Link geometry centre to centre, including any bend points. Subclasses may route around nodes. */
+  linkPoints(l: GraphLink): Point[] {
+    return [l.s, l.t];
+  }
+
   pickEdge(sx: number, sy: number): GraphLink | null {
     const w = this.viewport.toWorld(sx, sy), tol = 6 / this.viewport.k;
     for (const l of this.graph.links) {
-      const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, len2 = dx * dx + dy * dy || 1;
-      const t = Math.max(0, Math.min(1, ((w.x - l.s.x) * dx + (w.y - l.s.y) * dy) / len2));
-      if (Math.hypot(l.s.x + t * dx - w.x, l.s.y + t * dy - w.y) <= tol) return l;
+      const pts = this.linkPoints(l);
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((w.x - a.x) * dx + (w.y - a.y) * dy) / len2));
+        if (Math.hypot(a.x + t * dx - w.x, a.y + t * dy - w.y) <= tol) return l;
+      }
     }
     return null;
   }

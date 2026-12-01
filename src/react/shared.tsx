@@ -40,6 +40,8 @@ export interface GraphHandle {
   renameSelected(label?: string): void;
   /** Sets the text on the selected link; prompts when no label is given. */
   labelSelectedEdge(label?: string): void;
+  /** Sets the weight of the selected link (or node if no link is selected); prompts when omitted. `null` or empty clears it. */
+  weightSelected(weight?: number | null): void;
   /** Turns the arrow on the selected link on or off. */
   toggleDirected(): void;
   /** Flips the selected link's direction (and makes it directed). */
@@ -107,6 +109,7 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     updateNode: (id, patch) => editor().updateNode(id, patch),
     renameSelected: label => editor().renameSelected(label),
     labelSelectedEdge: label => editor().labelSelectedEdge(label),
+    weightSelected: weight => editor().weightSelected(weight),
     toggleDirected: () => editor().toggleDirected(),
     reverseSelectedEdge: () => editor().reverseSelectedEdge(),
     fitView: () => editor().fitView(),

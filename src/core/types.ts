@@ -12,6 +12,8 @@ export interface NodeData {
   x?: number;
   y?: number;
   pinned?: boolean;
+  /** Numeric weight (cost, capacity, score...) for algorithms such as shortest path. Unset = no weight. */
+  weight?: number;
 }
 
 export interface LinkData {
@@ -21,6 +23,8 @@ export interface LinkData {
   directed?: boolean;
   /** Text on the link (drawn by flowcharts, e.g. "Yes" / "No"). */
   label?: string;
+  /** Numeric weight (distance, cost...) for traversal algorithms. Unset = no weight. */
+  weight?: number;
 }
 
 export interface GraphData {
@@ -41,6 +45,7 @@ export interface GraphNode {
   vy: number;
   deg: number;
   pinned: boolean;
+  weight?: number;
 }
 
 export interface GraphLink {
@@ -48,6 +53,7 @@ export interface GraphLink {
   t: GraphNode;
   directed: boolean;
   label?: string;
+  weight?: number;
 }
 
 export interface Selection {

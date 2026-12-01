@@ -1,6 +1,7 @@
-import { Editor } from '../canvas/editor';
-import type { GraphData, GraphNode, NodeId } from '../core/types';
+import { Editor, type Point } from '../canvas/editor';
+import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types';
 import { layeredLayout, type FlowDirection } from './layout';
+import { routeLink } from './route';
 import { FlowRunner, type RunState } from './run';
 import { flowShape } from './shape';
 import { validateFlowchart, type FlowIssue } from './validate';
@@ -100,6 +101,11 @@ export class FlowEditor extends Editor {
     this.flagged.clear();
     this.runStop();
     super.emitChange();
+  }
+
+  /** Links that would cross other nodes bend around them. */
+  override linkPoints(l: GraphLink): Point[] {
+    return routeLink(l, this.graph.nodes, n => this.shape.size(n));
   }
 
   override dragTo(node: GraphNode, x: number, y: number): void {
