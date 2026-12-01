@@ -1,5 +1,5 @@
 import { Graph, linkToData, nodeToData, validWeight } from '../core/graph';
-import type { GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
+import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
 import { Viewport } from '../core/viewport';
 
 export interface Point { x: number; y: number }
@@ -18,6 +18,8 @@ export interface EditorEvents {
   selection: Selection;
   /** A node was clicked (pressed and released without dragging). x/y are canvas pixel coordinates. */
   nodeclick: { node: NodeData; x: number; y: number };
+  /** The canvas was right-clicked. The browser's own menu is only suppressed while something listens. */
+  contextmenu: ContextMenuInfo;
 }
 
 /** Fields of a node that can be edited after creation. `null` clears kind or data. */
@@ -40,10 +42,18 @@ export abstract class Editor {
 
   selected: GraphNode | null = null;
   selectedEdge: GraphLink | null = null;
+  /** Nodes selected together (two or more); empty when at most one node is selected. */
+  group = new Set<GraphNode>();
+  /** Whether Ctrl/Cmd is held for the key being handled (set by the input layer). */
+  ctrlKey = false;
+  /** Selection rectangle being dragged, in world coordinates. */
+  marquee: { x0: number; y0: number; x1: number; y1: number } | null = null;
   hover: GraphNode | null = null;
   drag: GraphNode | null = null;
   linking: GraphNode | null = null;
   mouse = { x: 0, y: 0 };
+  /** Whether nodes and links can carry weights. Flowcharts turn this off. */
+  readonly supportsWeights: boolean = true;
   /** Disables editing (adding/removing/renaming); dragging nodes still works. */
   readOnly = false;
   /** Whether links created by the user (shift-drag, add node) have arrows. */
@@ -52,7 +62,7 @@ export abstract class Editor {
   promptText: (message: string, current: string) => string | null = (message, current) => window.prompt(message, current);
 
   private listeners: { [K in keyof EditorEvents]: Set<(payload: EditorEvents[K]) => void> } = {
-    change: new Set(), selection: new Set(), nodeclick: new Set(),
+    change: new Set(), selection: new Set(), nodeclick: new Set(), contextmenu: new Set(),
   };
 
   on<K extends keyof EditorEvents>(event: K, fn: (payload: EditorEvents[K]) => void): () => void {
@@ -75,14 +85,68 @@ export abstract class Editor {
     return {
       node: this.selected ? nodeToData(this.selected) : null,
       link: this.selectedEdge ? linkToData(this.selectedEdge) : null,
+      nodes: this.selectedNodes().map(nodeToData),
     };
   }
 
+  /** All selected nodes: the group when several are selected, otherwise the single selected node. */
+  selectedNodes(): GraphNode[] {
+    return this.group.size ? [...this.group] : this.selected ? [this.selected] : [];
+  }
+
   select(node: GraphNode | null, edge: GraphLink | null = null): void {
-    if (node === this.selected && edge === this.selectedEdge) return;
+    if (node === this.selected && edge === this.selectedEdge && !this.group.size) return;
+    this.group.clear();
     this.selected = node;
     this.selectedEdge = edge;
     this.emit('selection', this.getSelection());
+  }
+
+  /** Selects exactly these nodes. */
+  selectNodes(nodes: GraphNode[]): void {
+    if (nodes.length < 2) { this.select(nodes[0] ?? null); return; }
+    this.group = new Set(nodes);
+    this.selected = nodes[nodes.length - 1];
+    this.selectedEdge = null;
+    this.emit('selection', this.getSelection());
+  }
+
+  /** Adds the node to the selection, or removes it if already selected. */
+  toggleSelected(node: GraphNode): void {
+    const current = this.selectedNodes();
+    this.selectNodes(current.includes(node) ? current.filter(n => n !== node) : [...current, node]);
+  }
+
+  selectAll(): void {
+    this.selectNodes([...this.graph.nodes]);
+  }
+
+  /** Selects the nodes whose centre lies inside the world-space rectangle. */
+  selectInRect(a: { x: number; y: number }, b: { x: number; y: number }, additive = false): void {
+    const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)], [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    const inside = this.graph.nodes.filter(n => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
+    this.selectNodes(additive ? [...new Set([...this.selectedNodes(), ...inside])] : inside);
+  }
+
+  hasListeners(event: keyof EditorEvents): boolean {
+    return this.listeners[event].size > 0;
+  }
+
+  /** Reports a right-click; first selects what is under the pointer unless it is already part of the selection. */
+  contextMenu(sx: number, sy: number): boolean {
+    if (!this.hasListeners('contextmenu')) return false;
+    const node = this.pickNode(sx, sy);
+    const edge = node ? null : this.pickEdge(sx, sy);
+    if (node && !this.selectedNodes().includes(node)) this.select(node);
+    else if (edge && edge !== this.selectedEdge) this.select(null, edge);
+    else if (!node && !edge) this.select(null);
+    this.emit('contextmenu', {
+      node: node ? nodeToData(node) : null,
+      link: edge ? linkToData(edge) : null,
+      x: sx, y: sy,
+      world: this.viewport.toWorld(sx, sy),
+    });
+    return true;
   }
 
   loadGraph(data: GraphData): void {
@@ -131,7 +195,7 @@ export abstract class Editor {
     if (patch.label !== undefined) node.label = patch.label;
     if (patch.kind !== undefined) node.kind = patch.kind ?? undefined;
     if (patch.data !== undefined) node.data = patch.data ? JSON.parse(JSON.stringify(patch.data)) : undefined;
-    if (patch.weight !== undefined) node.weight = validWeight(patch.weight);
+    if (patch.weight !== undefined && this.supportsWeights) node.weight = validWeight(patch.weight);
     if (node === this.selected) this.emit('selection', this.getSelection());
     this.emitChange();
   }
@@ -159,7 +223,7 @@ export abstract class Editor {
    */
   weightSelected(weight?: number | null): void {
     const target = this.selectedEdge ?? this.selected;
-    if (this.readOnly || !target) return;
+    if (this.readOnly || !this.supportsWeights || !target) return;
     let next = weight;
     if (next === undefined) {
       const answer = this.promptText('Weight:', target.weight === undefined ? '' : String(target.weight));
@@ -198,8 +262,8 @@ export abstract class Editor {
     if (this.selectedEdge) {
       this.graph.removeLink(this.selectedEdge);
       this.select(null);
-    } else if (this.selected) {
-      this.graph.removeNode(this.selected);
+    } else if (this.selectedNodes().length) {
+      this.selectedNodes().forEach(n => this.graph.removeNode(n));
       this.hover = null;
       this.select(null);
     } else return;
@@ -236,6 +300,8 @@ export abstract class Editor {
   keyDown(key: string): boolean {
     switch (key) {
       case 'Delete': case 'Backspace': this.deleteSelected(); return true;
+      case 'Escape': this.select(null); return true;
+      case 'a': case 'A': return this.ctrlKey ? (this.selectAll(), true) : false;
       case 'F2': this.renameSelected(); return true;
       case 'w': case 'W': this.weightSelected(); return true;
       case 'd': case 'D': this.toggleDirected(); return true;

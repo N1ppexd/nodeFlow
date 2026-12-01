@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import type { Editor, NodePatch } from '../canvas/editor';
 import type { GraphView } from '../canvas/view';
 import { graphToText, parseDefinition } from '../core/format';
-import type { GraphData, NodeData, NodeId, Selection } from '../core/types';
+import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types';
 
 /** Props shared by every graph component. */
 export interface GraphProps {
@@ -20,6 +20,11 @@ export interface GraphProps {
    * pixels relative to the graph's top-left corner, e.g. for placing a popup. Nothing happens unless you set this.
    */
   onNodeClick?: (node: NodeData, position: { x: number; y: number }) => void;
+  /**
+   * The canvas was right-clicked. Gives what is under the pointer (the selection is updated to match) and the
+   * pixel position relative to the graph's top-left corner. Setting this suppresses the browser's context menu on the canvas.
+   */
+  onContextMenu?: (info: ContextMenuInfo) => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -33,6 +38,10 @@ export interface GraphHandle {
   toText(): string;
   /** Adds a node, linked to the selected node if there is one. */
   addNode(): void;
+  /** Adds a node at a graph position (e.g. `world` from `onContextMenu`), linked to the selected node if there is one. */
+  addNodeAt(position: { x: number; y: number }): void;
+  /** Selects every node. */
+  selectAll(): void;
   deleteSelected(): void;
   /** Changes a node's title, kind or data; fields left out of the patch are unchanged. */
   updateNode(id: NodeId, patch: NodePatch): void;
@@ -53,12 +62,12 @@ export interface GraphHandle {
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
 export function useGraphView<E extends Editor>(
   mount: (canvas: HTMLCanvasElement) => GraphView<E>,
-  { data, directed, readOnly = false, onChange, onSelectionChange, onNodeClick }: GraphProps & { directed: boolean },
+  { data, directed, readOnly = false, onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<GraphView<E> | null>(null);
-  const callbacks = useRef({ onChange, onSelectionChange, onNodeClick });
-  callbacks.current = { onChange, onSelectionChange, onNodeClick };
+  const callbacks = useRef({ onChange, onSelectionChange, onNodeClick, onContextMenu });
+  callbacks.current = { onChange, onSelectionChange, onNodeClick, onContextMenu };
   // Last graph we reported via onChange; passing it straight back as `data` must not reset the layout.
   const lastEmitted = useRef<GraphData | null>(null);
 
@@ -88,6 +97,14 @@ export function useGraphView<E extends Editor>(
     if (viewRef.current) viewRef.current.editor.readOnly = readOnly;
   }, [readOnly]);
 
+  // Only listens while the prop is set, so the browser's menu stays untouched otherwise
+  const wantsContextMenu = !!onContextMenu;
+  useEffect(() => {
+    const editor = viewRef.current?.editor;
+    if (!editor || !wantsContextMenu) return;
+    return editor.on('contextmenu', info => callbacks.current.onContextMenu?.(info));
+  }, [wantsContextMenu]);
+
   useEffect(() => {
     if (viewRef.current) viewRef.current.editor.defaultDirected = directed;
   }, [directed]);
@@ -105,6 +122,8 @@ export function graphHandle(editor: () => Editor): GraphHandle {
       const e = editor(), c = e.viewport.toWorld(e.viewport.width / 2, e.viewport.height / 2);
       e.addNode({ x: c.x + (Math.random() - .5) * 60, y: c.y + (Math.random() - .5) * 60 });
     },
+    addNodeAt: position => editor().addNode(position),
+    selectAll: () => editor().selectAll(),
     deleteSelected: () => editor().deleteSelected(),
     updateNode: (id, patch) => editor().updateNode(id, patch),
     renameSelected: label => editor().renameSelected(label),

@@ -59,4 +59,15 @@ export interface GraphLink {
 export interface Selection {
   node: NodeData | null;
   link: LinkData | null;
+  /** Every selected node (more than one after a box or ctrl-click selection). `node` is the last one picked. */
+  nodes: NodeData[];
+}
+
+/** Right-click on the canvas. x/y are canvas pixel coordinates, `world` the matching graph position. */
+export interface ContextMenuInfo {
+  node: NodeData | null;
+  link: LinkData | null;
+  x: number;
+  y: number;
+  world: { x: number; y: number };
 }

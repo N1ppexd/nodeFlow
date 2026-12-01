@@ -47,7 +47,27 @@ export abstract class Renderer {
     }
 
     this.drawNodes(editor, focus, near);
+    this.drawSelectionOverlay(editor);
     ctx.globalAlpha = 1;
+  }
+
+  /** Outlines the nodes of a multi-selection and draws the selection rectangle being dragged. */
+  protected drawSelectionOverlay(editor: Editor): void {
+    const { ctx, viewport: v } = this;
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#5ab0ff';
+    ctx.lineWidth = 2 / v.k;
+    for (const n of editor.group) {
+      const { w, h } = editor.shape.size(n);
+      ctx.beginPath(); ctx.roundRect(n.x - w / 2 - 4 / v.k, n.y - h / 2 - 4 / v.k, w + 8 / v.k, h + 8 / v.k, 8 / v.k); ctx.stroke();
+    }
+    const m = editor.marquee;
+    if (m) {
+      ctx.setLineDash([5 / v.k, 4 / v.k]);
+      ctx.fillStyle = '#5ab0ff22';
+      ctx.beginPath(); ctx.rect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+    }
   }
 
   protected abstract drawNodes(editor: Editor, focus: GraphNode | null, near: Set<GraphNode>): void;

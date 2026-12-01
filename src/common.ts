@@ -6,5 +6,5 @@ export { randomGraphData } from './core/graph';
 export { GRAPH_FORMAT_PROMPT, cleanAIText, loadFromAIText } from './core/ai';
 export type { AIGraphResult } from './core/ai';
 export { graphToText, parseDefinition, parseText } from './core/format';
-export type { GraphData, LinkData, NodeData, NodeId, Selection } from './core/types';
+export type { GraphData, LinkData, NodeData, NodeId, Selection, ContextMenuInfo } from './core/types';
 export type { GraphHandle, GraphProps } from './react/shared';

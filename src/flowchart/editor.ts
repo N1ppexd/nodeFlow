@@ -12,6 +12,7 @@ const KIND_CYCLE: (string | undefined)[] = [undefined, 'start', 'end', 'decision
 /** Editor for flowcharts: no physics, shaped boxes, labelled links, snapping, auto-layout and validation. */
 export class FlowEditor extends Editor {
   readonly shape = flowShape;
+  override readonly supportsWeights = false;
   /** Dragged nodes snap to this grid size in world units; 0 turns snapping off. */
   grid = 10;
   /** Nodes highlighted by the last `validate()`; cleared by the next edit. */
@@ -31,7 +32,10 @@ export class FlowEditor extends Editor {
    * A graph with any unpositioned node is arranged automatically.
    */
   override loadGraph(data: GraphData): void {
-    super.loadGraph({ ...data, links: data.links.map(l => ({ ...l, directed: l.directed ?? true })) });
+    super.loadGraph({
+      nodes: data.nodes.map(({ weight, ...n }) => n),
+      links: data.links.map(({ weight, ...l }) => ({ ...l, directed: l.directed ?? true })),
+    });
     this.flagged.clear();
     this.runStop();
     if (data.nodes.some(n => n.x == null || n.y == null)) this.arrange('TB');

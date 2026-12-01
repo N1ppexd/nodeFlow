@@ -10,7 +10,7 @@ export class FlowRenderer extends Renderer {
   protected override screenSizedArrows = false;
 
   protected override linkText(l: GraphLink): string {
-    return [l.label, l.weight].filter(x => x !== undefined && x !== '').join(' · ');
+    return l.label ?? '';
   }
 
   protected override drawLink(editor: Editor, l: GraphLink, focus: GraphNode | null): void {
@@ -47,7 +47,6 @@ export class FlowRenderer extends Renderer {
       ctx.font = FLOW_FONT;
       ctx.fillStyle = '#14161c';
       ctx.fillText(n.label, n.x, n.y + 1);
-      this.drawNodeWeight(n, n.x, n.y + h / 2 + 10);
       if (n.data && Object.keys(n.data).length) {
         // Marks nodes that carry extra data
         ctx.fillStyle = '#14161c';
