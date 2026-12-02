@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import type { Editor, NodePatch } from '../canvas/editor';
+import type { Editor, LinkStyle, NodePatch } from '../canvas/editor';
 import type { GraphView } from '../canvas/view';
 import { graphToText, parseDefinition } from '../core/format';
 import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types';
@@ -10,6 +10,8 @@ export interface GraphProps {
   data?: GraphData;
   /** New links created in the editor get arrows. Per-link: `directed: true` in the data. */
   directed?: boolean;
+  /** Link colour, thickness and dashing (see `LinkStyle`). Default: thin translucent white. */
+  linkStyle?: LinkStyle;
   /** Disables adding, removing and renaming. Nodes can still be dragged. */
   readOnly?: boolean;
   /** Called after an edit (add/remove node or link, rename, node data, pin). Receives the new graph. */
@@ -62,7 +64,7 @@ export interface GraphHandle {
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
 export function useGraphView<E extends Editor>(
   mount: (canvas: HTMLCanvasElement) => GraphView<E>,
-  { data, directed, readOnly = false, onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
+  { data, directed, linkStyle, readOnly = false, onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<GraphView<E> | null>(null);
@@ -108,6 +110,11 @@ export function useGraphView<E extends Editor>(
   useEffect(() => {
     if (viewRef.current) viewRef.current.editor.defaultDirected = directed;
   }, [directed]);
+
+  const { color: linkColor, width: linkWidth, dashed: linkDashed } = linkStyle ?? {};
+  useEffect(() => {
+    if (viewRef.current) viewRef.current.editor.linkStyle = { color: linkColor, width: linkWidth, dashed: linkDashed };
+  }, [linkColor, linkWidth, linkDashed]);
 
   return { canvasRef, viewRef };
 }

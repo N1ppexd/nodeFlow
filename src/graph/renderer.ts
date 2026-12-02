@@ -13,27 +13,30 @@ export class ForceRenderer extends Renderer {
     const { graph, selected } = editor;
     const { look } = editor as ForceEditor;
     const filled = look.style === 'filled';
+    const rs = look.radiusScale ?? 1, showLabels = look.labels ?? true;
     ctx.textAlign = 'center';
     for (const n of graph.nodes) {
       ctx.globalAlpha = focus && !near.has(n) ? .25 : 1;
       const color = look.color ?? COLORS[n.group % COLORS.length];
-      ctx.beginPath(); traceNode(ctx, n, look.shape);
+      ctx.beginPath(); traceNode(ctx, n, look.shape, 0, rs);
       if (filled) { ctx.fillStyle = color; ctx.fill(); }
       else { ctx.strokeStyle = color; ctx.lineWidth = 2 / v.k; ctx.stroke(); }
       if (n.pinned || n === selected) {
-        ctx.beginPath(); traceNode(ctx, n, look.shape, filled ? 0 : 3 / v.k);
+        ctx.beginPath(); traceNode(ctx, n, look.shape, filled ? 0 : 3 / v.k, rs);
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / v.k; ctx.stroke();
       }
       if (n.kind === ROOT_KIND) {
         ctx.save();
         ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2 / v.k; ctx.setLineDash([4 / v.k, 3 / v.k]);
-        ctx.beginPath(); traceNode(ctx, n, look.shape, 4 / v.k); ctx.stroke();
+        ctx.beginPath(); traceNode(ctx, n, look.shape, 4 / v.k, rs); ctx.stroke();
         ctx.restore();
       }
 
-      const inside = look.shape !== 'circle' || labelFitsCircle(n);
+      const inside = look.shape !== 'circle' || labelFitsCircle(n, rs);
       const { h } = editor.shape.size(n);
-      if (inside) {
+      if (!showLabels) {
+        // titles hidden
+      } else if (inside) {
         ctx.font = `${LABEL_FONT_SIZE}px system-ui`;
         ctx.textBaseline = 'middle';
         ctx.fillStyle = filled ? '#14161c' : color;

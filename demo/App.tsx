@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES, ROOT_KIND,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
-  type NodeData, type NodeId, type Selection, type ContextMenuInfo, type NodeShapeKind, type NodeStyle,
+  type NodeData, type NodeId, type Selection, type ContextMenuInfo, type NodeShapeKind, type NodeStyle, type LinkStyle,
 } from '../src';
 import { TABS, tabLabel, type Mode } from './tabs';
 import { DEFAULT_COUNT, newMindMap } from './examples';
@@ -11,7 +11,7 @@ import { ContextMenu } from './components/ContextMenu';
 import { NodePopup } from './components/NodePopup';
 import { JsonPanel, type DataFormat } from './components/JsonPanel';
 import { RunPanel } from './components/RunPanel';
-import { ForceLayoutPanel, FlowLayoutPanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
+import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
 import { SelectedPanel } from './components/SelectedPanel';
 import { DataPanel, GeneratePanel, OptionsPanel } from './components/DataPanels';
 
@@ -39,6 +39,11 @@ export function App() {
   const [mindShape, setMindShape] = useState<NodeShapeKind>('rounded');
   const [mindStyle, setMindStyle] = useState<NodeStyle>('filled');
   const [nodeColor, setNodeColor] = useState<string>();
+  const [nodeRadius, setNodeRadius] = useState(1);
+  const [showLabels, setShowLabels] = useState(true);
+  const [linkStyle, setLinkStyle] = useState<LinkStyle>({});
+  const [mindRadius, setMindRadius] = useState(1);
+  const [mindLabels, setMindLabels] = useState(true);
   const [mindColor, setMindColor] = useState<string>();
   const [grid, setGrid] = useState(10);
   const [directed, setDirected] = useState(true);
@@ -93,6 +98,7 @@ export function App() {
   // Props both components share
   const shared = {
     data,
+    linkStyle,
     onChange: (d: GraphData) => {
       setEdits(n => n + 1);
       setIssues(null);
@@ -109,12 +115,12 @@ export function App() {
 
   // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `directed` and run callbacks.
   const views: Record<Mode, ReactNode> = {
-    force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} nodeShape={nodeShape} nodeStyle={nodeStyle} nodeColor={nodeColor} directed={directed} />,
+    force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} nodeShape={nodeShape} nodeStyle={nodeStyle} nodeColor={nodeColor} nodeRadiusScale={nodeRadius} showLabels={showLabels} directed={directed} />,
     flowchart: (
       <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
         onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
     ),
-    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot nodeShape={mindShape} nodeStyle={mindStyle} nodeColor={mindColor} directed={false} />,
+    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot nodeShape={mindShape} nodeStyle={mindStyle} nodeColor={mindColor} nodeRadiusScale={mindRadius} showLabels={mindLabels} directed={false} />,
   };
 
   const status = selection.link
@@ -134,10 +140,11 @@ export function App() {
 
         <div className="panel__scroll">
           {mode === 'force' && <ForceLayoutPanel force={force} forces={forces} setForces={setForces} physics={physics} setPhysics={setPhysics} />}
-          {mode === 'force' && <NodeStylePanel shape={nodeShape} setShape={setNodeShape} style={nodeStyle} setStyle={setNodeStyle} color={nodeColor} setColor={setNodeColor} />}
-          {mode === 'mindmap' && <NodeStylePanel shape={mindShape} setShape={setMindShape} style={mindStyle} setStyle={setMindStyle} color={mindColor} setColor={setMindColor} />}
+          {mode === 'force' && <NodeStylePanel shape={nodeShape} setShape={setNodeShape} style={nodeStyle} setStyle={setNodeStyle} color={nodeColor} setColor={setNodeColor} radius={nodeRadius} setRadius={setNodeRadius} labels={showLabels} setLabels={setShowLabels} />}
+          {mode === 'mindmap' && <NodeStylePanel shape={mindShape} setShape={setMindShape} style={mindStyle} setStyle={setMindStyle} color={mindColor} setColor={setMindColor} radius={mindRadius} setRadius={setMindRadius} labels={mindLabels} setLabels={setMindLabels} />}
           {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} issues={issues} setIssues={setIssues} />}
           {mode === 'mindmap' && <MindMapPanel mind={mind} reset={() => setMindData(newMindMap())} />}
+          <LinkStylePanel style={linkStyle} setStyle={setLinkStyle} />
           {mode === 'flowchart' && <RunPanel flow={flow} run={run} />}
           {(selection.node || selection.link) && <SelectedPanel mode={mode} api={api()} selection={selection} />}
           {mode !== 'mindmap' && (

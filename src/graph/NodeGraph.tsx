@@ -19,6 +19,10 @@ export interface NodeGraphProps extends GraphProps {
   nodeStyle?: NodeStyle;
   /** One CSS colour for all nodes (fill when `filled`, ring when `outline`), e.g. `'#ff4444'` or `'white'`. Default: coloured by `group`. */
   nodeColor?: string;
+  /** Multiplier for the circle radius, which otherwise grows with link count. Default: `1`. Ignored by `box` / `rounded`. */
+  nodeRadiusScale?: number;
+  /** Draw node titles. Default: `true`. */
+  showLabels?: boolean;
 }
 
 export type NodeGraphHandle = GraphHandle & {
@@ -30,15 +34,15 @@ export type NodeGraphHandle = GraphHandle & {
 
 /** Physics-driven graph: nodes repel, links pull, and the layout settles by itself. */
 export const NodeGraph = forwardRef<NodeGraphHandle, NodeGraphProps>(function NodeGraph(
-  { forces, physics = true, requireRoot = false, nodeShape = 'circle', nodeStyle = 'filled', nodeColor, directed = false, className, style, ...props },
+  { forces, physics = true, requireRoot = false, nodeShape = 'circle', nodeStyle = 'filled', nodeColor, nodeRadiusScale = 1, showLabels = true, directed = false, className, style, ...props },
   ref,
 ) {
   const { canvasRef, viewRef } = useGraphView(mountNodeGraph, { ...props, directed });
 
   useEffect(() => {
     const editor = viewRef.current?.editor;
-    if (editor) editor.look = { shape: nodeShape, style: nodeStyle, color: nodeColor };
-  }, [viewRef, nodeShape, nodeStyle, nodeColor]);
+    if (editor) editor.look = { shape: nodeShape, style: nodeStyle, color: nodeColor, radiusScale: nodeRadiusScale, labels: showLabels };
+  }, [viewRef, nodeShape, nodeStyle, nodeColor, nodeRadiusScale, showLabels]);
 
   useEffect(() => {
     viewRef.current?.editor.setRequireRoot(requireRoot);

@@ -96,17 +96,23 @@ export abstract class Renderer {
     const { ctx, viewport: v } = this;
     const selected = l === editor.selectedEdge;
     const highlighted = focus && (l.s === focus || l.t === focus);
-    ctx.strokeStyle = selected ? '#ff4d4d' : highlighted ? '#fff' : focus ? '#ffffff15' : l.directed ? '#ffffff80' : '#ffffff40';
-    ctx.lineWidth = (selected ? 3 : 1) / v.k;
+    const { color, width = 1, dashed } = editor.linkStyle;
+    const dimmed = !!focus && !highlighted && !selected;
+    ctx.strokeStyle = selected ? '#ff4d4d' : highlighted ? '#fff'
+      : color ? color : focus ? '#ffffff15' : l.directed ? '#ffffff80' : '#ffffff40';
+    ctx.globalAlpha = color && dimmed ? .12 : 1;
+    ctx.lineWidth = (selected ? Math.max(3, width + 2) : width) / v.k;
+    ctx.setLineDash(dashed ? [6 * width / v.k, 4 * width / v.k] : []);
     const pts = this.linkPath(editor, l);
     if (l.directed) {
       // The line stops at the arrow base; the tip touches the target node's border
       const tip = pts[pts.length - 1], prev = pts[pts.length - 2];
       const dx = tip.x - prev.x, dy = tip.y - prev.y, len = Math.hypot(dx, dy) || 1;
       const ux = dx / len, uy = dy / len;
-      const size = Math.min(len, (selected ? 14 : 10) / (this.screenSizedArrows ? v.k : 1));
+      const size = Math.min(len, ((selected ? 14 : 10) + (width - 1) * 3) / (this.screenSizedArrows ? v.k : 1));
       const baseX = tip.x - ux * size, baseY = tip.y - uy * size;
       this.strokePath([...pts.slice(0, -1), { x: baseX, y: baseY }]);
+      ctx.setLineDash([]);
       ctx.fillStyle = ctx.strokeStyle;
       ctx.beginPath();
       ctx.moveTo(tip.x, tip.y);
@@ -114,6 +120,8 @@ export abstract class Renderer {
       ctx.lineTo(baseX + uy * size * .4, baseY - ux * size * .4);
       ctx.closePath(); ctx.fill();
     } else this.strokePath(pts);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
 
     const text = this.linkText(l);
     if (!text) return;

@@ -1,4 +1,4 @@
-import type { FlowChartHandle, FlowIssue, Forces, NodeGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
+import type { FlowChartHandle, FlowIssue, Forces, LinkStyle, NodeGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
 import { Section, Slider, Switch } from './ui';
 
 function Choice<T extends string>({ value, options, onChange }: { value: T; options: T[]; onChange: (v: T) => void }) {
@@ -9,17 +9,33 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
   );
 }
 
-// NodeGraph: the `nodeShape`, `nodeStyle` and `nodeColor` props (no colour = default, coloured by group)
-export function NodeStylePanel({ shape, setShape, style, setStyle, color, setColor }: {
+// NodeGraph: the `nodeShape`, `nodeStyle`, `nodeColor`, `nodeRadiusScale` and `showLabels` props (no colour = default, coloured by group)
+export function NodeStylePanel({ shape, setShape, style, setStyle, color, setColor, radius, setRadius, labels, setLabels }: {
   shape: NodeShapeKind; setShape: (s: NodeShapeKind) => void; style: NodeStyle; setStyle: (s: NodeStyle) => void;
   color: string | undefined; setColor: (c: string | undefined) => void;
+  radius: number; setRadius: (r: number) => void; labels: boolean; setLabels: (on: boolean) => void;
 }) {
   return (
     <Section title="Node style">
       <Choice value={shape} options={['circle', 'box', 'rounded']} onChange={setShape} />
       <Choice value={style} options={['filled', 'outline']} onChange={setStyle} />
+      {shape === 'circle' && <Slider label="Radius ×" value={radius} min={0.5} max={4} step={0.1} format={v => v.toFixed(1)} onChange={setRadius} />}
+      <Switch checked={labels} onChange={setLabels}>Show labels</Switch>
       <Switch checked={color !== undefined} onChange={on => setColor(on ? '#ff5555' : undefined)}>Custom colour</Switch>
       {color !== undefined && <input type="color" className="color-input" value={color} onChange={e => setColor(e.target.value)} />}
+    </Section>
+  );
+}
+
+// The `linkStyle` prop (all graph kinds): colour, thickness, dashing
+export function LinkStylePanel({ style, setStyle }: { style: LinkStyle; setStyle: (s: LinkStyle) => void }) {
+  const set = (patch: Partial<LinkStyle>) => setStyle({ ...style, ...patch });
+  return (
+    <Section title="Link style">
+      <Slider label="Thickness" value={style.width ?? 1} min={0.5} max={6} step={0.5} format={v => v.toFixed(1)} onChange={width => set({ width })} />
+      <Switch checked={style.color !== undefined} onChange={on => set({ color: on ? '#8fb4ff' : undefined })}>Custom colour</Switch>
+      {style.color !== undefined && <input type="color" className="color-input" value={style.color} onChange={e => set({ color: e.target.value })} />}
+      <Switch checked={!!style.dashed} onChange={dashed => set({ dashed })}>Dashed</Switch>
     </Section>
   );
 }
