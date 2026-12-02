@@ -9,11 +9,29 @@ Both share the same data model (nodes carry a title plus an arbitrary JSON `data
 
 
 
+### Features
+
+- Free-form node graph with optional physics
+- Flowchart with shaped nodes, routed links, and auto-layout
+- Shared data model with JSON and compact text format
+- Framework-agnostic canvas core
+- Thin React components for easy integration
+
+### parts of this document
+- [Demo](#demo)
+- [The parts and how to use them](#the-parts-and-how-to-use-them)
+- [Examples](#examples)
+- [API Reference](#api-reference)
+
+
+
 ## Demo
 
 You can try out the demo application for this at [the demo page](https://n1ppexd.github.io/nodeFlow/).
 It has all of the possible features and examples for both `NodeGraph` and `FlowChart`.
 
+![NodeGraph demo](image.png)
+![FlowChart demo](image-1.png)
 
 ## The parts and how to use them
 
@@ -27,6 +45,7 @@ It has all of the possible features and examples for both `NodeGraph` and `FlowC
 
 This is a canvas library, so it runs in browsers (including Electron, and in a WebView inside React Native), not in native React Native views.
 
+## Examples
 ### Example: a node graph in React
 
 ```tsx
@@ -90,8 +109,10 @@ const graph = parseText('A -> B | Yes\nA = {"hp": 10}');
 console.log(graphToText(graph));
 ```
 
-Generated graphs from an AI can be loaded with `loadFromAIText` (see below).
+Generated graphs from an AI can be loaded with `loadFromAIText` (See [Generating graphs with AI](#generating-graphs-with-ai)).
 
+
+### Installing and running the demo
 ```
 npm install
 npm run dev          # demo app (demo/) with hot reload
@@ -100,12 +121,11 @@ npm run build:demo   # static demo -> dist-demo/
 npm run typecheck
 ```
 
-The demo is deployed to GitHub Pages on pushes to `main` and can also be deployed
-manually via the **Deploy demo to GitHub Pages** Actions workflow. In repository
-settings under **Pages > Build and deployment**, select **GitHub Actions** as
-the source. The workflow builds with relative asset paths for project Pages URLs.
 
-## Entry points
+
+## API Reference
+
+### Entry points
 
 | Import | Contains |
 |---|---|
