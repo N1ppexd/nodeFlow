@@ -4,6 +4,16 @@ import { Viewport } from '../core/viewport';
 
 export interface Point { x: number; y: number }
 
+/** How links are drawn. Selected and hovered-node links keep their highlight colours. */
+export interface LinkStyle {
+  /** CSS colour. Omitted = translucent white (a bit stronger for arrows). */
+  color?: string;
+  /** Line width in world units. Default 1. */
+  width?: number;
+  /** Draw links dashed. Default false. */
+  dashed?: boolean;
+}
+
 /** Geometry of a node: used for hit-testing, fitting the view and finding where links meet it. */
 export interface NodeShape {
   size(n: GraphNode): { w: number; h: number };
@@ -58,6 +68,8 @@ export abstract class Editor {
   readOnly = false;
   /** Whether links created by the user (shift-drag, add node) have arrows. */
   defaultDirected = false;
+  /** Appearance of links; the renderer reads it every frame. */
+  linkStyle: LinkStyle = {};
   /** Asks for a line of text; return null to cancel. Replace to use your own dialog. */
   promptText: (message: string, current: string) => string | null = (message, current) => window.prompt(message, current);
 

@@ -11,7 +11,7 @@ export class ForceEditor extends Editor {
   /** How nodes are drawn (silhouette and fill style); the renderer reads it every frame. */
   look: NodeLook = { ...DEFAULT_LOOK };
 
-  get shape() { return shapeFor(this.look.shape); }
+  get shape() { return shapeFor(this.look.shape, this.look.radiusScale); }
   readonly sim = new Simulation(this.graph);
 
   constructor(...args: ConstructorParameters<typeof Editor>) {

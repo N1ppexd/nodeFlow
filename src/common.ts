@@ -1,6 +1,6 @@
 // Everything shared by the force graph and the flowchart entry points.
 export { Editor } from './canvas/editor';
-export type { EditorEvents, NodePatch, NodeShape } from './canvas/editor';
+export type { EditorEvents, LinkStyle, NodePatch, NodeShape } from './canvas/editor';
 export type { GraphView } from './canvas/view';
 export { randomGraphData } from './core/graph';
 export { GRAPH_FORMAT_PROMPT, cleanAIText, loadFromAIText } from './core/ai';
