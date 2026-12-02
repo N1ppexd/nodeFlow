@@ -1,4 +1,4 @@
-# nodeflow
+# nodeFlow
 
 Interactive node graph editor with two flavours that can be used together or on their own:
 
@@ -6,6 +6,14 @@ Interactive node graph editor with two flavours that can be used together or on 
 - **`FlowChart`**: no physics. Nodes stay where you put them; shaped boxes, labelled links, snapping, auto-layout and validation.
 
 Both share the same data model (nodes carry a title plus an arbitrary JSON `data` object) and a framework-agnostic canvas core, with thin React components on top.
+
+
+
+## Demo
+
+You can try out the demo application for this at [the demo page](https://n1ppexd.github.io/nodeFlow/).
+It has all of the possible features and examples for both `NodeGraph` and `FlowChart`.
+
 
 ## The parts and how to use them
 
