@@ -1,0 +1,49 @@
+# Data and text format
+
+[Home](../README.md) · [Guide](guide.md) · [API reference](api.md)
+
+## Data
+
+```json
+{ "nodes": [{ "id": 1, "label": "Open door", "kind": "io", "data": { "sound": "creak" },
+              "group": 0, "x": 0, "y": 0, "pinned": true }],
+  "links": [{ "source": 1, "target": 2, "directed": true, "label": "Yes" }] }
+```
+
+- `label` is the node's title (defaults to the id).
+- `data` is any JSON object you want to attach to the node. It is deep-copied in and out, so it is never shared with the editor.
+- `kind` is a free-form type tag. `FlowChart` draws `start`, `end` (pills), `decision` (diamond) and `io` (parallelogram) with their own shape and colour; anything else is a plain box.
+- Link `label` is drawn by `FlowChart` (e.g. Yes / No on decision branches) and kept by `NodeGraph`.
+- `weight` (optional finite number, on nodes and links) is for traversal algorithms (shortest path, cost...) and is a `NodeGraph` feature: it draws weights (link weights at the middle of the link, node weights under the node), the text format and `getData()` keep it, and `updateNode(id, { weight })` / `weightSelected(weight?)` set it (`null` or empty clears it). `FlowChart` ignores weights: it strips them on load and the setters do nothing. Non-numeric values are dropped on load. The library only stores and shows weights; it doesn't run algorithms.
+
+Update node fields from code with `updateNode(id, { label?, kind?, data? })`; `kind: null` / `data: null` clear them. Selection events include the full node, `data` included.
+
+Text format (`parseText` / `graphToText`):
+
+```
+A - B -> C        # chains; "-", "->", "," create links
+D                 # lone node
+D: Dee            # title
+D :: decision     # kind
+D = {"hp": 10}    # JSON data
+A @ 0,0           # fixed position
+A -> B            # arrow from A to B ("A <- B" is B to A)
+A -> B | Yes      # link label
+A -> B [5]        # link weight (also: A -> B | Yes [5])
+A [3]             # node weight
+```
+
+In `FlowChart`, `A -> B` and `B -> A` can coexist; any other duplicate link between the same two nodes is ignored. `NodeGraph` is a multigraph: any number of links may join the same two nodes, drawn as separate curves, and a node may link to itself (`A -> A`, drawn as a loop).
+
+## Generating graphs with AI
+
+1. Put `GRAPH_FORMAT_PROMPT` (the syntax rules plus an example) in your system prompt.
+2. Parse the reply with `loadFromAIText(reply)`. It never throws, and it strips code fences, bullets and `-->` / `=>` / `→` arrows. It returns `{ data, warnings }`.
+3. Pass `data` to a graph component. If `warnings` isn't empty (or `validateFlowchart(data)` finds issues), send those messages back to the model and ask it to fix its output.
+
+```ts
+import { GRAPH_FORMAT_PROMPT, loadFromAIText } from 'nodeflow/flowchart';
+const { data, warnings } = loadFromAIText(modelReply);
+```
+
+`parseText(text, warnings?)` also accepts an array, which collects problems instead of throwing on bad JSON.
