@@ -30,8 +30,9 @@ Both share the same data model (nodes carry a title plus an arbitrary JSON `data
 You can try out the demo application for this at [the demo page](https://n1ppexd.github.io/nodeFlow/).
 It has all of the possible features and examples for both `NodeGraph` and `FlowChart`.
 
-![NodeGraph demo](image.png)
-![FlowChart demo](image-1.png)
+<img src="image.png" alt="NodeGraph demo" width="100%">
+
+<img src="image-1.png" alt="FlowChart demo" width="100%">
 
 ## The parts and how to use them
 
