@@ -16,7 +16,84 @@ Cara - Hugo
 Dana - Iris
 Eli - Jules`,
 
-  'Cycle C6': `A - B - C - D - E - F - A`,
+  'Cycle C6': `{
+  "nodes": [
+    {
+      "id": "A",
+      "label": "A",
+      "group": 0,
+      "x": 0,
+      "y": -90,
+      "pinned": false
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "group": 0,
+      "x": 78,
+      "y": -45,
+      "pinned": false
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "group": 0,
+      "x": 78,
+      "y": 45,
+      "pinned": false
+    },
+    {
+      "id": "D",
+      "label": "D",
+      "group": 0,
+      "x": 0,
+      "y": 90,
+      "pinned": false
+    },
+    {
+      "id": "E",
+      "label": "E",
+      "group": 0,
+      "x": -78,
+      "y": 45,
+      "pinned": false
+    },
+    {
+      "id": "F",
+      "label": "F",
+      "group": 0,
+      "x": -78,
+      "y": -45,
+      "pinned": false
+    }
+  ],
+  "links": [
+    {
+      "source": "A",
+      "target": "B"
+    },
+    {
+      "source": "B",
+      "target": "C"
+    },
+    {
+      "source": "C",
+      "target": "D"
+    },
+    {
+      "source": "D",
+      "target": "E"
+    },
+    {
+      "source": "E",
+      "target": "F"
+    },
+    {
+      "source": "F",
+      "target": "A"
+    }
+  ]
+}`,
 
   'Triangle K3': `A - B - C - A`,
 
@@ -155,15 +232,96 @@ Hub - E`,
   ]
 }`,
 
-  'Bipartite K3,3': `A - X
-A - Y
-A - Z
-B - X
-B - Y
-B - Z
-C - X
-C - Y
-C - Z`,
+  'Bipartite K3,3': `{
+  "nodes": [
+    {
+      "id": "A",
+      "label": "A",
+      "group": 0,
+      "x": 0,
+      "y": -90,
+      "pinned": false
+    },
+    {
+      "id": "X",
+      "label": "X",
+      "group": 0,
+      "x": 78,
+      "y": -45,
+      "pinned": false
+    },
+    {
+      "id": "Y",
+      "label": "Y",
+      "group": 0,
+      "x": 78,
+      "y": 45,
+      "pinned": false
+    },
+    {
+      "id": "Z",
+      "label": "Z",
+      "group": 0,
+      "x": 0,
+      "y": 90,
+      "pinned": false
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "group": 0,
+      "x": -78,
+      "y": 45,
+      "pinned": false
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "group": 0,
+      "x": -78,
+      "y": -45,
+      "pinned": false
+    }
+  ],
+  "links": [
+    {
+      "source": "A",
+      "target": "X"
+    },
+    {
+      "source": "A",
+      "target": "Y"
+    },
+    {
+      "source": "A",
+      "target": "Z"
+    },
+    {
+      "source": "B",
+      "target": "X"
+    },
+    {
+      "source": "B",
+      "target": "Y"
+    },
+    {
+      "source": "B",
+      "target": "Z"
+    },
+    {
+      "source": "C",
+      "target": "X"
+    },
+    {
+      "source": "C",
+      "target": "Y"
+    },
+    {
+      "source": "C",
+      "target": "Z"
+    }
+  ]
+}`,
 
   'Grid 3x3': `
   {
@@ -412,14 +570,153 @@ C - Z`,
   ]
 }`,
 
-  'Petersen graph': `# Outer cycle, spokes, inner pentagram
-1 - 2 - 3 - 4 - 5 - 1
-1 - 6
-2 - 7
-3 - 8
-4 - 9
-5 - 10
-6 - 8 - 10 - 7 - 9 - 6`,
+  'Petersen graph': `
+{
+  "nodes": [
+    {
+      "id": "1",
+      "label": "1",
+      "group": 0,
+      "x": 2,
+      "y": -108,
+      "pinned": false
+    },
+    {
+      "id": "2",
+      "label": "2",
+      "group": 0,
+      "x": 97,
+      "y": -41,
+      "pinned": false
+    },
+    {
+      "id": "3",
+      "label": "3",
+      "group": 0,
+      "x": 40,
+      "y": -22,
+      "pinned": false
+    },
+    {
+      "id": "4",
+      "label": "4",
+      "group": 0,
+      "x": -33,
+      "y": -21,
+      "pinned": false
+    },
+    {
+      "id": "5",
+      "label": "5",
+      "group": 0,
+      "x": -92,
+      "y": -29,
+      "pinned": false
+    },
+    {
+      "id": "6",
+      "label": "6",
+      "group": 0,
+      "x": 5,
+      "y": -55,
+      "pinned": false
+    },
+    {
+      "id": "7",
+      "label": "7",
+      "group": 0,
+      "x": 60,
+      "y": 65,
+      "pinned": false
+    },
+    {
+      "id": "8",
+      "label": "8",
+      "group": 0,
+      "x": -32,
+      "y": 33,
+      "pinned": false
+    },
+    {
+      "id": "9",
+      "label": "9",
+      "group": 0,
+      "x": 37,
+      "y": 25,
+      "pinned": false
+    },
+    {
+      "id": "10",
+      "label": "10",
+      "group": 0,
+      "x": -35,
+      "y": 72,
+      "pinned": false
+    }
+  ],
+  "links": [
+    {
+      "source": "1",
+      "target": "2"
+    },
+    {
+      "source": "2",
+      "target": "3"
+    },
+    {
+      "source": "3",
+      "target": "4"
+    },
+    {
+      "source": "4",
+      "target": "5"
+    },
+    {
+      "source": "5",
+      "target": "1"
+    },
+    {
+      "source": "1",
+      "target": "6"
+    },
+    {
+      "source": "2",
+      "target": "7"
+    },
+    {
+      "source": "3",
+      "target": "8"
+    },
+    {
+      "source": "4",
+      "target": "9"
+    },
+    {
+      "source": "5",
+      "target": "10"
+    },
+    {
+      "source": "6",
+      "target": "8"
+    },
+    {
+      "source": "8",
+      "target": "10"
+    },
+    {
+      "source": "10",
+      "target": "7"
+    },
+    {
+      "source": "7",
+      "target": "9"
+    },
+    {
+      "source": "9",
+      "target": "6"
+    }
+  ]
+}`,
 
   'Binary tree': `Root :: root
 Root -> L

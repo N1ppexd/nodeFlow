@@ -1,4 +1,5 @@
 import type { FlowChartHandle, FlowIssue, Forces, LinkStyle, NodeGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
+import type { NodeAppearance } from '../nodeAppearance';
 import { Section, Slider, Switch } from './ui';
 
 function Choice<T extends string>({ value, options, onChange }: { value: T; options: T[]; onChange: (v: T) => void }) {
@@ -10,11 +11,13 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
 }
 
 // NodeGraph: the `nodeShape`, `nodeStyle`, `nodeColor`, `nodeRadiusScale` and `showLabels` props (no colour = default, coloured by group)
-export function NodeStylePanel({ shape, setShape, style, setStyle, color, setColor, radius, setRadius, labels, setLabels }: {
-  shape: NodeShapeKind; setShape: (s: NodeShapeKind) => void; style: NodeStyle; setStyle: (s: NodeStyle) => void;
-  color: string | undefined; setColor: (c: string | undefined) => void;
-  radius: number; setRadius: (r: number) => void; labels: boolean; setLabels: (on: boolean) => void;
-}) {
+export function NodeStylePanel({ appearance, update }: { appearance: NodeAppearance; update: (patch: Partial<NodeAppearance>) => void }) {
+  const { shape, style, color, radius, labels } = appearance;
+  const setShape = (shape: NodeShapeKind) => update({ shape });
+  const setStyle = (style: NodeStyle) => update({ style });
+  const setColor = (color: string | undefined) => update({ color });
+  const setRadius = (radius: number) => update({ radius });
+  const setLabels = (labels: boolean) => update({ labels });
   return (
     <Section title="Node style">
       <Choice value={shape} options={['circle', 'box', 'rounded']} onChange={setShape} />
