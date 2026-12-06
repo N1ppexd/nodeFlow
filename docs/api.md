@@ -59,6 +59,19 @@ Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSe
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `resetSelectedRoute()`, `validate()`, `clearIssues()`.
 
+### Mermaid and DOT
+
+`graphToMermaid(data)` and `graphToDot(data)` export any `GraphData` and are available from all entry points. `parseMermaid(text)` and `parseDot(text)` import the supported flowchart subset and are exported from `nodeflow/flowchart` and `nodeflow`. They return `GraphData` or throw on invalid or unsupported input.
+
+```tsx
+import { graphToMermaid, parseMermaid } from 'nodeflow/flowchart';
+
+const diagram = graphToMermaid(ref.current!.getData());
+ref.current!.load(parseMermaid(diagram));
+```
+
+See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text.
+
 ### Using both in one app
 
 They are separate components, so switch between them with state and carry the graph across with `getData()`:

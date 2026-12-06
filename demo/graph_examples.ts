@@ -44,13 +44,116 @@ Hub - C
 Hub - D
 Hub - E`,
 
-  'Wheel W6': `Hub - A
-Hub - B
-Hub - C
-Hub - D
-Hub - E
-Hub - F
-A - B - C - D - E - F - A`,
+  'Wheel W6': `{
+  "nodes": [
+    {
+      "id": "Hub",
+      "label": "Hub",
+      "group": 0,
+      "x": 0,
+      "y": 0,
+      "pinned": false
+    },
+    {
+      "id": "A",
+      "label": "A",
+      "group": 0,
+      "x": 45,
+      "y": -77,
+      "pinned": false
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "group": 0,
+      "x": 89,
+      "y": 0,
+      "pinned": false
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "group": 0,
+      "x": 45,
+      "y": 77,
+      "pinned": false
+    },
+    {
+      "id": "D",
+      "label": "D",
+      "group": 0,
+      "x": -45,
+      "y": 77,
+      "pinned": false
+    },
+    {
+      "id": "E",
+      "label": "E",
+      "group": 0,
+      "x": -89,
+      "y": 0,
+      "pinned": false
+    },
+    {
+      "id": "F",
+      "label": "F",
+      "group": 0,
+      "x": -45,
+      "y": -77,
+      "pinned": false
+    }
+  ],
+  "links": [
+    {
+      "source": "Hub",
+      "target": "A"
+    },
+    {
+      "source": "Hub",
+      "target": "B"
+    },
+    {
+      "source": "Hub",
+      "target": "C"
+    },
+    {
+      "source": "Hub",
+      "target": "D"
+    },
+    {
+      "source": "Hub",
+      "target": "E"
+    },
+    {
+      "source": "Hub",
+      "target": "F"
+    },
+    {
+      "source": "A",
+      "target": "B"
+    },
+    {
+      "source": "B",
+      "target": "C"
+    },
+    {
+      "source": "C",
+      "target": "D"
+    },
+    {
+      "source": "D",
+      "target": "E"
+    },
+    {
+      "source": "E",
+      "target": "F"
+    },
+    {
+      "source": "F",
+      "target": "A"
+    }
+  ]
+}`,
 
   'Bipartite K3,3': `A - X
 A - Y
@@ -62,12 +165,133 @@ C - X
 C - Y
 C - Z`,
 
-  'Grid 3x3': `A1 - A2 - A3
-B1 - B2 - B3
-C1 - C2 - C3
-A1 - B1 - C1
-A2 - B2 - C2
-A3 - B3 - C3`,
+  'Grid 3x3': `
+  {
+  "nodes": [
+    {
+      "id": "A1",
+      "label": "A1",
+      "group": 0,
+      "x": -88,
+      "y": -88,
+      "pinned": false
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "group": 0,
+      "x": 0,
+      "y": -89,
+      "pinned": false
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "group": 0,
+      "x": 88,
+      "y": -88,
+      "pinned": false
+    },
+    {
+      "id": "B1",
+      "label": "B1",
+      "group": 0,
+      "x": -89,
+      "y": 0,
+      "pinned": false
+    },
+    {
+      "id": "B2",
+      "label": "B2",
+      "group": 0,
+      "x": 0,
+      "y": 0,
+      "pinned": false
+    },
+    {
+      "id": "B3",
+      "label": "B3",
+      "group": 0,
+      "x": 89,
+      "y": 0,
+      "pinned": false
+    },
+    {
+      "id": "C1",
+      "label": "C1",
+      "group": 0,
+      "x": -88,
+      "y": 88,
+      "pinned": false
+    },
+    {
+      "id": "C2",
+      "label": "C2",
+      "group": 0,
+      "x": 0,
+      "y": 89,
+      "pinned": false
+    },
+    {
+      "id": "C3",
+      "label": "C3",
+      "group": 0,
+      "x": 88,
+      "y": 88,
+      "pinned": false
+    }
+  ],
+  "links": [
+    {
+      "source": "A1",
+      "target": "A2"
+    },
+    {
+      "source": "A2",
+      "target": "A3"
+    },
+    {
+      "source": "B1",
+      "target": "B2"
+    },
+    {
+      "source": "B2",
+      "target": "B3"
+    },
+    {
+      "source": "C1",
+      "target": "C2"
+    },
+    {
+      "source": "C2",
+      "target": "C3"
+    },
+    {
+      "source": "A1",
+      "target": "B1"
+    },
+    {
+      "source": "B1",
+      "target": "C1"
+    },
+    {
+      "source": "A2",
+      "target": "B2"
+    },
+    {
+      "source": "B2",
+      "target": "C2"
+    },
+    {
+      "source": "A3",
+      "target": "B3"
+    },
+    {
+      "source": "B3",
+      "target": "C3"
+    }
+  ]
+}`,
 
   'Cube Q3': `{
   "nodes": [

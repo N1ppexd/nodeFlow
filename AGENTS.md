@@ -8,12 +8,12 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - `npm run build` – library (ES + CJS, multi-entry) + `.d.ts` via `tsconfig.build.json` into `dist/`
 - `npm run build:demo` – demo into `dist-demo/`
 - Remove `dist` and `dist-demo` after verification builds.
-- No test runner is configured. For flowchart routing, compile and run `tests/flowchart-routing.test.ts` with:
-  `node_modules/.bin/tsc --ignoreConfig tests/flowchart-routing.test.ts --target ES2022 --module commonjs --moduleResolution bundler --lib ES2022,DOM --strict --skipLibCheck --rootDir . --outDir /tmp/nodeflow-routing-tests && node /tmp/nodeflow-routing-tests/tests/flowchart-routing.test.js`
+- No test runner is configured. For routing and Mermaid/DOT, compile and run:
+  `node_modules/.bin/tsc --ignoreConfig tests/flowchart-routing.test.ts tests/diagram-format.test.ts --target ES2022 --module commonjs --moduleResolution bundler --lib ES2022,DOM --strict --skipLibCheck --rootDir . --outDir /tmp/nodeflow-tests && node /tmp/nodeflow-tests/tests/flowchart-routing.test.js && node /tmp/nodeflow-tests/tests/diagram-format.test.js`
 - Verify UI changes with headless Chrome (Playwright Python, `/usr/bin/google-chrome`, `args=['--no-sandbox']`) as well as typecheck and build.
 
 ## Architecture (`src/`)
-- `core/` – DOM-free: `types.ts`, `graph.ts` (`Graph`, `nodeToData`/`linkToData`, JSON deep-clones `data`), `format.ts` (text format), `viewport.ts`.
+- `core/` – DOM-free: `types.ts`, `graph.ts` (`Graph`, `nodeToData`/`linkToData`, JSON deep-clones `data`), `format.ts` (text format), `mermaid.ts` and `dot.ts` (diagram conversion), `viewport.ts`.
 - `canvas/` – shared by both flavours: `editor.ts` (abstract `Editor`, `NodeShape` strategy with `size/hit/boundary`; overridable hooks `relayout`, `dragStart/To/End`, `linkDragStart/To/End`, `linkHandleDragStart`, `doubleClick`, `nodeDoubleClick`, `keyDown`; events `change`, `selection`, `nodeclick`, `contextmenu`), `renderer.ts` (abstract; draws links, subclasses draw nodes), `interaction.ts` (mouse/keyboard), `view.ts` (`mountView`).
 - `graph/` – `ForceEditor` (`look` = `{shape, style, color, radiusScale, labels}` read by the renderer each frame; `shape` getter from `shapeFor(kind, radiusScale)`, circle shapes cached per scale), `shape.ts` (circle/box silhouettes, `traceNode`), `ForceRenderer`, `NodeGraph.tsx` (props `nodeShape`, `nodeStyle`, `nodeColor`, `nodeRadiusScale`, `showLabels`). Flowchart shapes are still kind-driven and not configurable.
 - `flowchart/` – `FlowEditor`, `flowShape` (box/diamond/pill/parallelogram), `FlowRenderer`, `layout.ts` (layered, `TB`/`LR`), `validate.ts`, `run.ts` (pure `FlowRunner`; `FlowEditor` wraps it with `runStart/runStep/runStop/onRun` and the renderer highlights the path), `router.ts` (internal `FlowRouter` owns routing/cache and waypoint edits), `route.ts` (routing geometry helpers), `FlowChart.tsx`. `FlowEditor` keeps pointer/event orchestration and delegates route operations to `FlowRouter`.
@@ -28,6 +28,8 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - Weights are a node-graph (force) feature only: `Editor.supportsWeights` is false in `FlowEditor`, which strips weights in `loadGraph`; the flowchart renderer never draws them. Weights are edited via `weightSelected()` / W key / `updateNode(id, {weight})`.
 - Text format: `A -> B`, `A -> B | label` (label applies to the last link on the line), `A :: kind`, `A = {json}`, weights `A -> B [5]`, `A -> B | Yes [5]`, node `A [3]`. A label that itself ends in `[n]`/`[]` is serialised with a trailing ` []` escape marker. `= {json}` is matched before comment stripping; the pipe regex excludes `:`.
 - AI prompt: `GRAPH_FORMAT_PROMPT` and `loadFromAIText` live in `core/ai.ts` and are shared exports. The demo's Data panel copies the prompt with mode-specific instructions, including `root` and undirected tree links for mind maps; users paste it into their own AI chat and apply the returned text.
+- Mermaid/DOT export functions are shared; import parsers are exported from the flowchart and root entry points. Imports accept only the documented subset, reject unsupported syntax and links FlowChart cannot represent, and infer `start`/`end` from terminator connectivity. Diagram export generates new IDs and is lossy; JSON preserves nodeFlow-specific data. `loadText` still accepts only nodeFlow text or JSON. See `docs/data-format.md` before changing the supported syntax.
+- Demo data views: `DataPanels.tsx` provides text/JSON input and Mermaid/DOT export in all modes, with diagram import only in Flowchart mode. Its format selector is separate from the Show data `JsonPanel` selector (text, JSON, Mermaid, DOT). `App.tsx` renders the selected preview from `GraphData` and updates it on edits; Refresh reads the current graph. Preview errors are displayed and disable Copy.
 - `FlowEditor.loadGraph` auto-arranges (`TB`) if any node lacks `x`/`y`. `autoLayout` emits `change`; `emitChange` clears validation highlights.
 - `Graph.setData` pins nodes that have x/y unless `pinned` is explicit.
 - Demo keeps a separate graph per mode for the session (`forceData` / `flowData`; flowchart starts empty); `switchMode` saves the leaving mode's `getData()` and restores the other's. Nothing is carried across modes. Graph kinds are tabs: extend `Mode`, add a `TABS` entry (label, shortcuts) and a `views` entry in `demo/App.tsx`. Shortcuts live in a top-right popover, tabs at top centre, node actions in the right-click menu (`.menu*` in `style.css`).
@@ -42,7 +44,7 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - Start long-running servers with the bash tool in async mode; backgrounding with `( ... &)` in a sync call gets killed.
 
 ## Roadmap ideas (agreed with the user, not started)
-Typed node/edge presets, undo/redo, Mermaid/DOT export, curved edges for opposite arrows, graph-traversal simulation using weights, possibly a Tauri/Electron executable.
+Typed node/edge presets, undo/redo, curved edges for opposite arrows, graph-traversal simulation using weights, possibly a Tauri/Electron executable.
 
 ## Docs
 Update `README.md` (API/props tables) whenever the public API changes.

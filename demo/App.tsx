@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES, ROOT_KIND,
+  FlowChart, NodeGraph, randomGraphData, graphToText, graphToMermaid, graphToDot, DEFAULT_FORCES, ROOT_KIND,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
   type NodeData, type NodeId, type Selection, type ContextMenuInfo, type NodeShapeKind, type NodeStyle, type LinkStyle,
 } from '../src';
@@ -9,7 +9,7 @@ import { DEFAULT_COUNT, newMindMap } from './examples';
 import { TopBar } from './components/TopBar';
 import { ContextMenu } from './components/ContextMenu';
 import { NodePopup } from './components/NodePopup';
-import { JsonPanel, type DataFormat } from './components/JsonPanel';
+import { JsonPanel, type DataFormat, type DataPreview } from './components/JsonPanel';
 import { RunPanel } from './components/RunPanel';
 import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
 import { SelectedPanel } from './components/SelectedPanel';
@@ -58,7 +58,7 @@ export function App() {
   // Demo-only UI state
   const [popupOn, setPopupOn] = useState(true);
   const [issues, setIssues] = useState<FlowIssue[] | null>(null);
-  const [json, setJson] = useState<string | null>(null); // null = hidden
+  const [json, setJson] = useState<DataPreview | null>(null); // null = hidden
   const [format, setFormat] = useState<DataFormat>('text');
 
   // Whichever graph component is currently mounted. A node graph with a root arranges as a tree after loading, otherwise it settles with the force layout (`arrange('force')`; pinned nodes, e.g. those with `@ x,y`, stay put).
@@ -79,8 +79,17 @@ export function App() {
   const data = { force: forceData, flowchart: flowData, mindmap: mindData }[mode];
   const setData = { force: setForceData, flowchart: setFlowData, mindmap: setMindData }[mode];
   const stringify = (d?: GraphData) => JSON.stringify(d ?? api()?.getData(), null, 2);
-  // What the data panel shows: the graph as text (toText) or as JSON (getData)
-  const render = (f: DataFormat = format, d?: GraphData) => (f === 'text' ? api()?.toText() ?? '' : stringify(d));
+  const render = (f: DataFormat = format, d?: GraphData): DataPreview => {
+    try {
+      const graph = d ?? api()?.getData();
+      if (!graph) return { error: 'Could not display data: graph is not ready.' };
+      return { text: f === 'text' ? graphToText(graph)
+        : f === 'json' ? stringify(graph)
+        : f === 'mermaid' ? graphToMermaid(graph) : graphToDot(graph) };
+    } catch (error) {
+      return { error: `Could not display ${f}: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  };
 
   // The two modes are separate components, so the mode being left saves its graph and the other one restores its own.
   const switchMode = (next: Mode) => {

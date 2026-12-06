@@ -43,7 +43,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   overflow: hidden;
 }
 .panel { left: 12px; width: 272px; }
-.json-panel { right: 12px; width: 340px; top: 56px; }
+.json-panel { right: 12px; width: min(340px, calc(100vw - 24px)); top: 56px; }
 
 /* ---------- Top tabs and shortcuts help ---------- */
 .tabs {
@@ -235,8 +235,10 @@ kbd {
 }
 
 /* ---------- JSON panel ---------- */
-.json-panel__head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.json-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .json-panel__head h2 { flex: 1; margin: 0; font-size: 13px; }
+.json-panel__actions { display: flex; justify-content: flex-end; gap: 6px; width: 100%; }
+.json-panel__error { padding: 12px; }
 .json-panel pre {
   flex: 1;
   margin: 0;
