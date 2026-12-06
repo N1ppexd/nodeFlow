@@ -25,6 +25,8 @@ export interface LinkData {
   label?: string;
   /** Numeric weight (distance, cost...) for traversal algorithms. Unset = no weight. */
   weight?: number;
+  /** Manual flowchart route in world coordinates, excluding the node centres. Preserved in JSON. */
+  waypoints?: { x: number; y: number }[];
 }
 
 export interface GraphData {
@@ -54,6 +56,7 @@ export interface GraphLink {
   directed: boolean;
   label?: string;
   weight?: number;
+  waypoints?: { x: number; y: number }[];
 }
 
 export interface Selection {

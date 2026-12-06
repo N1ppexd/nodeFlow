@@ -40,3 +40,242 @@ Save -> Done
 Fail -> Done
 Done :: end
 Start -> Done | Skip`;
+
+export const NPC_EXAMPLE = `{
+  "nodes": [
+    {
+      "id": "Start",
+      "label": "Start",
+      "group": 0,
+      "x": 0,
+      "y": -402,
+      "pinned": false,
+      "kind": "start"
+    },
+    {
+      "id": "Patrol",
+      "label": "Patrol area",
+      "group": 0,
+      "x": 0,
+      "y": -302,
+      "pinned": false
+    },
+    {
+      "id": "Detect",
+      "label": "Player detected?",
+      "group": 0,
+      "x": -150,
+      "y": -230,
+      "pinned": false,
+      "kind": "decision"
+    },
+    {
+      "id": "Range",
+      "label": "Player in attack range?",
+      "group": 0,
+      "x": -150,
+      "y": -100,
+      "pinned": false,
+      "kind": "decision"
+    },
+    {
+      "id": "Chase",
+      "label": "Chase player",
+      "group": 0,
+      "x": -470,
+      "y": 10,
+      "pinned": false
+    },
+    {
+      "id": "Attack",
+      "label": "Attack player",
+      "group": 0,
+      "x": 370,
+      "y": 60,
+      "pinned": false
+    },
+    {
+      "id": "Alive",
+      "label": "Enemy still alive?",
+      "group": 0,
+      "x": 140,
+      "y": 60,
+      "pinned": false,
+      "kind": "decision"
+    },
+    {
+      "id": "Lost",
+      "label": "Player lost?",
+      "group": 0,
+      "x": -470,
+      "y": 120,
+      "pinned": false,
+      "kind": "decision"
+    },
+    {
+      "id": "Search",
+      "label": "Search area",
+      "group": 0,
+      "x": -200,
+      "y": 260,
+      "pinned": false
+    },
+    {
+      "id": "Found",
+      "label": "Player found?",
+      "group": 0,
+      "x": 0,
+      "y": 389,
+      "pinned": false,
+      "kind": "decision"
+    },
+    {
+      "id": "Die",
+      "label": "Die",
+      "group": 0,
+      "x": 140,
+      "y": 170,
+      "pinned": false,
+      "kind": "end"
+    }
+  ],
+  "links": [
+    {
+      "source": "Start",
+      "target": "Patrol",
+      "directed": true
+    },
+    {
+      "source": "Patrol",
+      "target": "Detect",
+      "directed": true
+    },
+    {
+      "source": "Detect",
+      "target": "Range",
+      "directed": true,
+      "label": "Yes"
+    },
+    {
+      "source": "Detect",
+      "target": "Patrol",
+      "directed": true,
+      "label": "No"
+    },
+    {
+      "source": "Range",
+      "target": "Attack",
+      "directed": true,
+      "label": "Yes"
+    },
+    {
+      "source": "Range",
+      "target": "Chase",
+      "directed": true,
+      "label": "No"
+    },
+    {
+      "source": "Chase",
+      "target": "Lost",
+      "directed": true
+    },
+    {
+      "source": "Lost",
+      "target": "Search",
+      "directed": true,
+      "label": "Yes",
+      "waypoints": [
+        {
+          "x": -470,
+          "y": 260
+        },
+        {
+          "x": -404.0189366861027,
+          "y": 260
+        },
+        {
+          "x": -408.10580773046337,
+          "y": 260
+        }
+      ]
+    },
+    {
+      "source": "Lost",
+      "target": "Range",
+      "directed": true,
+      "label": "No"
+    },
+    {
+      "source": "Search",
+      "target": "Found",
+      "directed": true,
+      "waypoints": [
+        {
+          "x": -200,
+          "y": 389
+        },
+        {
+          "x": -100,
+          "y": 389
+        }
+      ]
+    },
+    {
+      "source": "Found",
+      "target": "Range",
+      "directed": true,
+      "label": "Yes",
+      "waypoints": [
+        {
+          "x": 0,
+          "y": 195.0705415283474
+        },
+        {
+          "x": -150,
+          "y": 195.0705415283474
+        }
+      ]
+    },
+    {
+      "source": "Found",
+      "target": "Patrol",
+      "directed": true,
+      "label": "No",
+      "waypoints": [
+        {
+          "x": 464.96346414073076,
+          "y": 389
+        },
+        {
+          "x": 464.96346414073076,
+          "y": -301.7672530446549
+        },
+        {
+          "x": 104.90083312988281,
+          "y": -301.7672530446549
+        },
+        {
+          "x": 104.90083312988281,
+          "y": -302
+        }
+      ]
+    },
+    {
+      "source": "Attack",
+      "target": "Alive",
+      "directed": true
+    },
+    {
+      "source": "Alive",
+      "target": "Range",
+      "directed": true,
+      "label": "Yes"
+    },
+    {
+      "source": "Alive",
+      "target": "Die",
+      "directed": true,
+      "label": "No"
+    }
+  ]
+}`;

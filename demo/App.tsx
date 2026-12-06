@@ -151,7 +151,8 @@ export function App() {
             <OptionsPanel popupOn={popupOn} setPopupOn={on => { setPopupOn(on); setPopup(null); }} directed={directed} setDirected={setDirected} />
           )}
           <GeneratePanel mode={mode} api={api} setData={setData} />
-          <DataPanel api={api} json={json} setJson={setJson}           stringify={stringify} render={() => render()} />        </div>
+          <DataPanel mode={mode} api={api} json={json} setJson={setJson} stringify={stringify} render={() => render()} />
+        </div>
 
         <footer className="panel__footer">
           <span className="panel__status">{status}</span>

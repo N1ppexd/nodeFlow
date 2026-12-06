@@ -260,6 +260,7 @@ export abstract class Editor {
     const l = this.selectedEdge;
     if (this.readOnly || !l) return;
     [l.s, l.t] = [l.t, l.s];
+    l.waypoints?.reverse();
     l.directed = true;
     this.afterLinkEdit();
   }
@@ -288,6 +289,9 @@ export abstract class Editor {
   /** A node was grabbed. */
   dragStart(_node: GraphNode): void {}
 
+  /** A node drag or click finished. */
+  dragEnd(_node: GraphNode): void {}
+
   /** A node was clicked without being dragged; reports it to `nodeclick` listeners. */
   clickNode(node: GraphNode, x: number, y: number): void {
     this.emit('nodeclick', { node: nodeToData(node), x, y });
@@ -297,6 +301,13 @@ export abstract class Editor {
   dragTo(node: GraphNode, x: number, y: number): void {
     node.x = x; node.y = y;
   }
+
+  /** Optional link-segment dragging hooks. Coordinates are in world space. */
+  linkDragStart(_link: GraphLink, _x: number, _y: number): boolean { return false; }
+  linkDragTo(_x: number, _y: number): void {}
+  linkDragEnd(): void {}
+  /** Begins dragging a selected link's endpoint handle at a screen position, if supported. */
+  linkHandleDragStart(_sx: number, _sy: number): boolean { return false; }
 
   /** Double-click at a screen position: by default adds a node on empty space. */
   doubleClick(sx: number, sy: number): void {

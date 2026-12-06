@@ -1,7 +1,20 @@
-// Classical graphs in the text format (`A - B` plain, `A -> B` arrow), loaded into the Node graph tab.
+// Example graphs in the text format (`A - B` plain, `A -> B` arrow), loaded into the Node graph tab.
 // Repeated links make parallel edges and `A - A` is a self-loop (both are NodeGraph-only).
 export const GRAPH_EXAMPLES: Record<string, string> = {
   'Path P5': `A - B - C - D - E`,
+
+  'Social connections': `Alice - Ben
+Alice - Cara
+Alice - Dana
+Ben - Cara
+Ben - Eli
+Cara - Dana
+Dana - Eli
+Alice - Frank
+Ben - Grace
+Cara - Hugo
+Dana - Iris
+Eli - Jules`,
 
   'Cycle C6': `A - B - C - D - E - F - A`,
 

@@ -16,6 +16,7 @@ export function linkToData(l: GraphLink): LinkData {
   if (l.directed) d.directed = true;
   if (l.label) d.label = l.label;
   if (l.weight !== undefined) d.weight = l.weight;
+  if (l.waypoints) d.waypoints = l.waypoints.map(p => ({ ...p }));
   return d;
 }
 
@@ -53,6 +54,14 @@ export class Graph {
       const link = s && t ? this.addLink(s, t, !!l.directed) : null;
       if (link && l.label) link.label = l.label;
       if (link) link.weight = validWeight(l.weight);
+      if (link && l.waypoints !== undefined) {
+        if (!Array.isArray(l.waypoints) || l.waypoints.length < 2 || l.waypoints.some((p, i, points) =>
+          !p || typeof p.x !== 'number' || !Number.isFinite(p.x) || typeof p.y !== 'number' || !Number.isFinite(p.y)
+          || (i > 0 && p.x !== points[i - 1].x && p.y !== points[i - 1].y))) {
+          throw new Error('Link waypoints must contain at least two finite, orthogonally connected x/y points');
+        }
+        link.waypoints = l.waypoints.map(p => ({ x: p.x, y: p.y }));
+      }
     }
   }
 

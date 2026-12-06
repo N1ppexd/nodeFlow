@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react';
-import { randomGraphData, type GraphData, type GraphHandle } from '../../src';
-import { DEFAULT_COUNT, MINDMAP_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
+import { GRAPH_FORMAT_PROMPT, randomGraphData, type GraphData, type GraphHandle } from '../../src';
+import { DEFAULT_COUNT, MINDMAP_EXAMPLE, NPC_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
 import { GRAPH_EXAMPLES } from '../graph_examples';
 import type { Mode } from '../tabs';
 import { Section, Switch } from './ui';
 
 const attempt = (fn: () => void, what: string) => {
   try { fn(); } catch (err) { alert(`${what}: ${(err as Error).message}`); }
+};
+
+const AI_MODE_INSTRUCTIONS: Record<Mode, string> = {
+  force: 'Create a node graph, not necessarily a flowchart. Apply flowchart-specific rules only if the requested graph is a flowchart.',
+  flowchart: 'Create a flowchart. Follow the flowchart-specific rules above.',
+  mindmap: 'Create a mind map, not a flowchart. The central node must have kind root (use "Central :: root"); this is an exception to the kinds listed above. Connect all other nodes as a tree using undirected links (-). Do not apply flowchart-specific rules.',
 };
 
 export function OptionsPanel({ popupOn, setPopupOn, directed, setDirected }: {
@@ -39,10 +45,13 @@ export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => G
       )}
       <div className="grid-2">
         <button className="btn" onClick={() => attempt(() => api()?.loadText(example), 'Could not parse')}>{exampleLabel}</button>
+        {mode === 'flowchart' && (
+          <button className="btn" onClick={() => attempt(() => api()?.loadText(NPC_EXAMPLE), 'Could not parse')}>NPC example</button>
+        )}
       </div>
       {mode === 'force' && (
         <div className="row">
-          <select className="field" value={classic} aria-label="Classical graph" onChange={e => setClassic(e.target.value)}>
+          <select className="field" value={classic} aria-label="Example graph" onChange={e => setClassic(e.target.value)}>
             {Object.keys(GRAPH_EXAMPLES).map(name => <option key={name}>{name}</option>)}
           </select>
           <button className="btn" onClick={() => attempt(() => api()?.loadText(GRAPH_EXAMPLES[classic]), 'Could not parse')}>Load</button>
@@ -53,12 +62,23 @@ export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => G
 }
 
 // Text format in, text / JSON out: loadText(), toText(), getData()
-export function DataPanel({ api, json, setJson, stringify, render }: {
-  api: () => GraphHandle | null; json: string | null; setJson: (updater: (j: string | null) => string | null) => void; stringify: () => string;
+export function DataPanel({ mode, api, json, setJson, stringify, render }: {
+  mode: Mode; api: () => GraphHandle | null; json: string | null; setJson: (updater: (j: string | null) => string | null) => void; stringify: () => string;
   render: () => string;
 }) {
   const [definition, setDefinition] = useState('');
+  const [copyStatus, setCopyStatus] = useState<{ mode: Mode; message: string; error: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const copyPrompt = async () => {
+    const prompt = `${GRAPH_FORMAT_PROMPT}\n\n${AI_MODE_INSTRUCTIONS[mode]}\nThe example above is a flowchart example; adapt the output to the requested graph type.\nWait for my graph description before generating the graph.`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopyStatus({ mode, message: 'Prompt copied.', error: false });
+    } catch {
+      setCopyStatus({ mode, message: 'Could not copy the prompt. Clipboard access requires permission and a secure connection.', error: true });
+    }
+  };
 
   const saveFile = () => {
     const blob = new Blob([stringify()], { type: 'application/json' });
@@ -70,6 +90,9 @@ export function DataPanel({ api, json, setJson, stringify, render }: {
 
   return (
     <Section title="Data">
+      <button className="btn" onClick={copyPrompt}>Copy AI prompt</button>
+      <p className="hint-text">Paste the prompt into an AI chat, describe your graph, then paste its plain text reply below and click Apply.</p>
+      {copyStatus?.mode === mode && <p className={copyStatus.error ? 'form-error' : 'hint-text'} role="status">{copyStatus.message}</p>}
       <textarea className="field" spellCheck={false} rows={6} value={definition}
         onChange={e => setDefinition(e.target.value)}
         placeholder={'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nA @ 0,0   (fixed position)'} />

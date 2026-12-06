@@ -1,4 +1,5 @@
 import type { Editor } from './editor';
+import type { GraphLink } from '../core/types';
 
 /** Binds mouse and keyboard handling to the canvas. Returns a function that removes the listeners. */
 export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () => void {
@@ -8,6 +9,7 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
   let boxFrom: { x: number; y: number } | null = null;
   // Pointer position when a node was pressed; cleared once the pointer travels far enough to count as a drag
   let press: { x: number; y: number } | null = null;
+  let edgePress: { link: GraphLink; screen: { x: number; y: number }; world: { x: number; y: number }; dragging: boolean } | null = null;
 
   const pos = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
@@ -31,6 +33,11 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
       }
       return;
     }
+    if (!e.shiftKey && editor.selectedEdge && editor.linkHandleDragStart(p.x, p.y)) {
+      edgePress = { link: editor.selectedEdge, screen: p, world: v.toWorld(p.x, p.y), dragging: true };
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
     if (n && e.shiftKey && !editor.readOnly) {
       editor.linking = n;
       editor.select(n);
@@ -43,6 +50,7 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
       const edge = editor.pickEdge(p.x, p.y);
       editor.select(null, edge);
       if (!edge) panning = { x: p.x - v.x, y: p.y - v.y };
+      else if (!editor.readOnly) edgePress = { link: edge, screen: p, world: v.toWorld(p.x, p.y), dragging: false };
     }
     canvas.style.cursor = 'grabbing';
   };
@@ -52,8 +60,12 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
     const w = v.toWorld(p.x, p.y);
     editor.mouse = w;
     if (press && Math.hypot(p.x - press.x, p.y - press.y) > 4) press = null;
+    if (edgePress && !edgePress.dragging && Math.hypot(p.x - edgePress.screen.x, p.y - edgePress.screen.y) > 4) {
+      edgePress.dragging = editor.linkDragStart(edgePress.link, edgePress.world.x, edgePress.world.y);
+    }
     if (boxFrom) editor.marquee = { x0: boxFrom.x, y0: boxFrom.y, x1: w.x, y1: w.y };
     else if (editor.drag) editor.dragTo(editor.drag, w.x, w.y);
+    else if (edgePress?.dragging) editor.linkDragTo(w.x, w.y);
     else if (panning) { v.x = p.x - panning.x; v.y = p.y - panning.y; }
     else {
       editor.hover = pick(p);
@@ -75,6 +87,9 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
     }
     if (press && editor.drag) editor.clickNode(editor.drag, press.x, press.y);
     press = null;
+    if (edgePress?.dragging) editor.linkDragEnd();
+    edgePress = null;
+    if (editor.drag) editor.dragEnd(editor.drag);
     editor.drag = null;
     panning = null;
     canvas.style.cursor = 'grab';

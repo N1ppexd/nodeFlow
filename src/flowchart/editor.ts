@@ -1,7 +1,7 @@
 import { Editor, type Point } from '../canvas/editor';
 import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types';
 import { layeredLayout, type FlowDirection } from './layout';
-import { routeLink } from './route';
+import { FlowRouter } from './router';
 import { FlowRunner, type RunState } from './run';
 import { flowShape } from './shape';
 import { validateFlowchart, type FlowIssue } from './validate';
@@ -21,9 +21,11 @@ export class FlowEditor extends Editor {
   /** Active run, or null. Any edit or reload ends it. */
   runner: FlowRunner | null = null;
   private runListeners = new Set<(state: RunState) => void>();
+  private readonly router: FlowRouter;
 
   constructor() {
     super();
+    this.router = new FlowRouter(this.graph, this.shape);
     this.defaultDirected = true;
   }
 
@@ -48,6 +50,8 @@ export class FlowEditor extends Editor {
   }
 
   private arrange(direction: FlowDirection): void {
+    // Manual bends belong to the old node positions, so let layout recalculate all routes.
+    this.graph.links.forEach(l => { l.waypoints = undefined; });
     layeredLayout(this.graph, n => this.shape.size(n), { direction });
     this.fitView();
   }
@@ -68,6 +72,7 @@ export class FlowEditor extends Editor {
   }
 
   clearIssues(): void {
+    // Validation flags persist until explicitly cleared or the graph changes.
     this.flagged.clear();
   }
 
@@ -102,19 +107,76 @@ export class FlowEditor extends Editor {
   }
 
   protected override emitChange(): void {
+    // Validation and run highlights describe the previous graph state.
     this.flagged.clear();
     this.runStop();
     super.emitChange();
   }
 
-  /** Links that would cross other nodes bend around them. */
+  /** Automatic links follow orthogonal routes around nodes; manually adjusted links keep their bends. */
   override linkPoints(l: GraphLink): Point[] {
-    return routeLink(l, this.graph.nodes, n => this.shape.size(n));
+    return this.router.points(l);
+  }
+
+  override dragStart(node: GraphNode): void {
+    // Reconnect from the drag-start route, not from bends produced by earlier pointer moves.
+    this.router.beginNodeDrag(node);
+  }
+
+  override dragEnd(): void {
+    this.router.endNodeDrag();
   }
 
   override dragTo(node: GraphNode, x: number, y: number): void {
     const g = this.grid;
-    super.dragTo(node, g ? Math.round(x / g) * g : x, g ? Math.round(y / g) * g : y);
+    const nx = g ? Math.round(x / g) * g : x, ny = g ? Math.round(y / g) * g : y;
+    if (node.x === nx && node.y === ny) return;
+    super.dragTo(node, nx, ny);
+    if (this.router.moveNode(node)) this.emitChange();
+  }
+
+  /** Screen-space hit test for the selected link's attachment handles. */
+  override linkHandleDragStart(sx: number, sy: number): boolean {
+    const link = this.selectedEdge;
+    if (this.readOnly || !link) return false;
+    for (const source of [true, false]) {
+      const node = source ? link.s : link.t;
+      const handle = this.router.endpointHandle(link, source);
+      const screen = { x: handle.x * this.viewport.k + this.viewport.x, y: handle.y * this.viewport.k + this.viewport.y };
+      if (Math.hypot(sx - screen.x, sy - screen.y) <= 9) {
+        this.router.beginEndpointDrag(link, source);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Begins moving the nearest eligible orthogonal segment of a link. */
+  override linkDragStart(link: GraphLink, x: number, y: number): boolean {
+    if (this.readOnly) return false;
+    return this.router.beginSegmentDrag(link, x, y);
+  }
+
+  /** Moves the active segment perpendicularly and stores the resulting bends as waypoints. */
+  override linkDragTo(x: number, y: number): void {
+    this.router.moveLinkDrag(x, y);
+  }
+
+  /** Finishes a link drag and emits updates only if its route changed. */
+  override linkDragEnd(): void {
+    if (this.router.endLinkDrag()) {
+      this.emit('selection', this.getSelection());
+      this.emitChange();
+    }
+  }
+
+  /** Recalculates the selected link using automatic routing. */
+  resetSelectedRoute(): void {
+    const link = this.selectedEdge;
+    if (this.readOnly || !link) return;
+    if (!this.router.reset(link)) return;
+    this.emit('selection', this.getSelection());
+    this.emitChange();
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {
@@ -123,8 +185,11 @@ export class FlowEditor extends Editor {
   }
 
   override doubleClick(sx: number, sy: number): void {
+
     if (this.readOnly) return;
-    const edge = this.pickNode(sx, sy) ? null : this.pickEdge(sx, sy);
+
+    const edge : GraphLink | null = this.pickNode(sx, sy) ? null : this.pickEdge(sx, sy);
+
     if (edge) {
       this.select(null, edge);
       this.labelSelectedEdge();
@@ -132,6 +197,7 @@ export class FlowEditor extends Editor {
   }
 
   override keyDown(key: string): boolean {
+    if (key === 'u' || key === 'U') { this.resetSelectedRoute(); return true; }
     if (key === 'k' || key === 'K') { this.cycleKind(); return true; }
     if (key === 'l' || key === 'L') { this.labelSelectedEdge(); return true; }
     return super.keyDown(key);

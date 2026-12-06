@@ -9,6 +9,28 @@ const COLORS = ['#5ab0ff', '#ff7a7a', '#7be08c', '#ffd166', '#c792ea', '#ff9e64'
 export class FlowRenderer extends Renderer {
   protected override screenSizedArrows = false;
 
+  protected override drawSelectionOverlay(editor: Editor): void {
+    super.drawSelectionOverlay(editor);
+    const link = editor.selectedEdge;
+    if (!link || editor.readOnly) return;
+    const points = editor.linkPoints(link);
+    const handles = [
+      editor.shape.boundary(link.s, points[1].x, points[1].y),
+      editor.shape.boundary(link.t, points[points.length - 2].x, points[points.length - 2].y),
+    ];
+    const { ctx, viewport } = this;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#ff4d4d';
+    ctx.lineWidth = 2 / viewport.k;
+    for (const p of handles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5 / viewport.k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
   protected override linkText(l: GraphLink): string {
     return l.label ?? '';
   }

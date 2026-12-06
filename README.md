@@ -10,6 +10,8 @@ An interactive node graph editor with a framework-agnostic canvas core and thin 
 
 Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and FlowChart.
 
+Flowchart links route orthogonally around nodes where space permits. Drag a link segment to adjust it; select the link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON. Select a link and choose **Refresh route** or press U to restore automatic routing, discarding its manual bends and attachment sides. Auto-layout also resets routes. The text format does not preserve routes.
+
 <img src="image.png" alt="NodeGraph demo" width="100%">
 
 <img src="image-1.png" alt="FlowChart demo" width="100%">

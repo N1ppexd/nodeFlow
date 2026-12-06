@@ -14,6 +14,7 @@
 - `data` is any JSON object you want to attach to the node. It is deep-copied in and out, so it is never shared with the editor.
 - `kind` is a free-form type tag. `FlowChart` draws `start`, `end` (pills), `decision` (diamond) and `io` (parallelogram) with their own shape and colour; anything else is a plain box.
 - Link `label` is drawn by `FlowChart` (e.g. Yes / No on decision branches) and kept by `NodeGraph`.
+- `waypoints` is an optional array of at least two finite `{ x, y }` points for a manually adjusted flowchart link, in world coordinates and excluding the node centres. Consecutive points must be horizontally or vertically aligned. JSON and `getData()` preserve it; the text format does not. NodeGraph preserves but does not draw it.
 - `weight` (optional finite number, on nodes and links) is for traversal algorithms (shortest path, cost...) and is a `NodeGraph` feature: it draws weights (link weights at the middle of the link, node weights under the node), the text format and `getData()` keep it, and `updateNode(id, { weight })` / `weightSelected(weight?)` set it (`null` or empty clears it). `FlowChart` ignores weights: it strips them on load and the setters do nothing. Non-numeric values are dropped on load. The library only stores and shows weights; it doesn't run algorithms.
 
 Update node fields from code with `updateNode(id, { label?, kind?, data? })`; `kind: null` / `data: null` clear them. Selection events include the full node, `data` included.
