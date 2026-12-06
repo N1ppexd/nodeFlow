@@ -30,6 +30,24 @@ function assertOrthogonal(editor: FlowEditor, link: GraphLink): void {
 }
 
 {
+  const editor = new FlowEditor();
+  editor.loadGraph({
+    nodes: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 300, y: 0 }],
+    links: [{ source: 'a', target: 'b' }],
+  });
+  editor.linkPoints(editor.graph.links[0]);
+  editor.loadGraph({
+    nodes: [{ id: 'a', x: 0, y: 100 }, { id: 'b', x: 300, y: 100 }],
+    links: [{ source: 'a', target: 'b' }],
+  });
+  const link = editor.graph.links[0];
+  const points = editor.linkPoints(link);
+  assert(points[0].x === link.s.x && points[0].y === link.s.y
+    && points.at(-1)?.x === link.t.x && points.at(-1)?.y === link.t.y,
+    'Reloaded graph route used stale node references');
+}
+
+{
   const { editor, link } = setup();
   const original = JSON.stringify(link.waypoints);
   editor.dragStart(link.s);
