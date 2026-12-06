@@ -16,6 +16,7 @@ import { RunPanel } from './components/RunPanel';
 import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
 import { SelectedPanel } from './components/SelectedPanel';
 import { DataPanel, GeneratePanel, OptionsPanel } from './components/DataPanels';
+import { AiPanel } from './components/AiPanel';
 
 const NO_SELECTION: Selection = { node: null, link: null, nodes: [] };
 
@@ -146,6 +147,7 @@ export function App() {
             <OptionsPanel popupOn={popupOn} setPopupOn={on => { setPopupOn(on); setPopup(null); }} directed={directed} setDirected={setDirected} />
           )}
           <GeneratePanel mode={mode} api={api} setData={setData} />
+          <AiPanel mode={mode} api={api} />
           <DataPanel mode={mode} api={api} json={json} setJson={setJson} stringify={stringify} render={() => render()} />
         </div>
 
