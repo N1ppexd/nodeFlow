@@ -90,6 +90,7 @@ export function FlowLayoutPanel({ flow, grid, setGrid, issues, setIssues }: {
 }) {
   return (
     <Section title="Layout">
+      <p className="hint-text">Drag a link segment to adjust it, or select a link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes. Press U or arrange to reset routes.</p>
       <div className="grid-2">
         <button className="btn" onClick={() => flow.current?.autoLayout('TB')}>Arrange ↓</button>
         <button className="btn" onClick={() => flow.current?.autoLayout('LR')}>Arrange →</button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { NodeGraphHandle, GraphHandle, Selection } from '../../src';
+import type { FlowChartHandle, NodeGraphHandle, GraphHandle, Selection } from '../../src';
 import { KINDS } from '../examples';
 import type { Mode } from '../tabs';
 import { Section } from './ui';
@@ -75,10 +75,14 @@ export function SelectedPanel({ mode, api, selection }: { mode: Mode; api: Graph
       ) : link ? (
         <>
           {mode === 'flowchart' && (
-            <label className="field-label">Link label
-              <input className="field" value={link.label ?? ''} placeholder="e.g. Yes"
-                onChange={e => api?.labelSelectedEdge(e.target.value)} />
-            </label>
+            <>
+              <label className="field-label">Link label
+                <input className="field" value={link.label ?? ''} placeholder="e.g. Yes"
+                  onChange={e => api?.labelSelectedEdge(e.target.value)} />
+              </label>
+              <button className="btn" onClick={() => (api as FlowChartHandle | null)?.resetSelectedRoute()}>Refresh route</button>
+              <p className="hint-text">Recalculates the route and removes manual bends and attachment sides.</p>
+            </>
           )}
           {mode === 'force' && (
             <label className="field-label">Link weight

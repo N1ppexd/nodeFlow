@@ -34,7 +34,7 @@ Props shared by both components:
 - `data`: Graph to show. Reloads (layout restarts) when the object identity changes. Passing back the graph from `onChange` does not reset the layout.
 - `directed`: New links created in the editor get arrows. Default: `false` for `NodeGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data.
 - `linkStyle`: `{ color?, width?, dashed? }`: link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours.
-- `readOnly`: Disables add/remove/rename; dragging still works.
+- `readOnly`: Disables add/remove/rename and link-route editing; dragging nodes still works.
 - `onChange`: Called after an edit with the full `GraphData`.
 - `onSelectionChange`: `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all).
 - `onContextMenu`: `{ node, link, x, y, world }` on right-click. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`.
@@ -57,7 +57,7 @@ Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSe
 
 `NodeGraph` adds: `arrange('force' | 'circle' | 'tree')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` starts from.
 
-`FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `validate()`, `clearIssues()`.
+`FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `resetSelectedRoute()`, `validate()`, `clearIssues()`.
 
 ### Using both in one app
 
@@ -81,7 +81,7 @@ To use it from another local project before publishing: `npm run build`, then `n
 
 - **Shapes** by `kind` (see [Data](data-format.md#data)); a dot on a node marks that it carries `data`.
 - **Link labels**: double-click a link or press L.
-- **Link routing**: links that would run through other nodes (e.g. ones skipping layers) bend around them automatically; other links stay straight. Routing is recomputed while drawing, so it follows dragged nodes.
+- **Link routing**: links use horizontal and vertical segments and route around node boxes where space permits. Drag a segment to adjust it; select a link and drag either endpoint handle to change its attachment side. Moving a connected node adjusts the nearby route while preserving other manual bends. To recalculate a selected link, use **Refresh route**, press U, or call `resetSelectedRoute()` on the FlowChart ref or FlowEditor. This discards that link's manual bends and attachment sides; auto-layout also resets manual routes. Manual routes are saved as link `waypoints` in JSON, not text. Moving another node does not reroute a manually adjusted link, so it may overlap that node.
 - **Kinds**: press K to cycle the selected node's kind, or `updateNode(id, { kind })`.
 - **Snap to grid** while dragging (`grid` prop).
 - **Auto-layout**: `autoLayout('TB' | 'LR')` arranges nodes in layers following link direction (cycles are tolerated). Also exported as `layeredLayout`.

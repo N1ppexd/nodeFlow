@@ -1,4 +1,4 @@
-import type { ContextMenuInfo, NodeGraphHandle, GraphHandle, Selection } from '../../src';
+import type { ContextMenuInfo, FlowChartHandle, NodeGraphHandle, GraphHandle, Selection } from '../../src';
 import type { Mode } from '../tabs';
 
 type Item = [string, () => void] | [string, () => void, 'danger'] | 'sep' | { title: string };
@@ -41,6 +41,7 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
     return [
       { title: `Link ${m.link.source} ${m.link.directed ? '→' : '–'} ${m.link.target}` },
       force ? ['Set weight', () => h.weightSelected()] : ['Label…', () => h.labelSelectedEdge()],
+      ...(mode === 'flowchart' ? [['Refresh route', () => (h as FlowChartHandle).resetSelectedRoute()] as Item] : []),
       ['Toggle arrow', () => h.toggleDirected()],
       ['Reverse direction', () => h.reverseSelectedEdge()],
       'sep', ['Delete link', () => h.deleteSelected(), 'danger'],

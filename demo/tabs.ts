@@ -27,7 +27,7 @@ export const TABS: GraphTab[] = [
   { id: 'force', label: 'Node graph', shortcuts: [...COMMON_SHORTCUTS, ['W', 'Set weight of selected link / node']] },
   {
     id: 'flowchart', label: 'Flowchart',
-    shortcuts: [...COMMON_SHORTCUTS, ['K', 'Cycle node kind'], ['L', 'Label selected edge (or double-click it)']],
+    shortcuts: [...COMMON_SHORTCUTS, ['Drag link', 'Move a link segment'], ['Drag endpoint', 'Change the selected link attachment side'], ['U', 'Reset selected link route'], ['K', 'Cycle node kind'], ['L', 'Label selected edge (or double-click it)']],
   },
   { id: 'mindmap', label: 'Mind map', shortcuts: [...COMMON_SHORTCUTS, ['Right-click node', 'Add child, rename, make root']] },
 ];

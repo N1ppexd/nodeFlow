@@ -17,6 +17,8 @@ export interface FlowChartHandle extends GraphHandle {
   autoLayout(direction?: FlowDirection): void;
   /** Steps the selected node through process, start, end, decision and io. */
   cycleKind(): void;
+  /** Recalculates the selected link's route, discarding manual bends and attachment sides. */
+  resetSelectedRoute(): void;
   /** Checks the chart for problems and highlights the offending nodes until the next edit. */
   validate(): FlowIssue[];
   clearIssues(): void;
@@ -48,6 +50,7 @@ export const FlowChart = forwardRef<FlowChartHandle, FlowChartProps>(function Fl
       ...graphHandle(editor),
       autoLayout: direction => editor().autoLayout(direction),
       cycleKind: () => editor().cycleKind(),
+      resetSelectedRoute: () => editor().resetSelectedRoute(),
       validate: () => editor().validate(),
       clearIssues: () => editor().clearIssues(),
       runStart: () => editor().runStart(),
