@@ -2,16 +2,16 @@ import { Editor } from '../canvas/editor';
 import type { GraphData, GraphNode, NodeId } from '../core/types';
 import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape';
 import { Simulation, type Forces } from './simulation';
-import { treeLayout, ROOT_KIND } from './tree';
+import { radialLayout, treeDescendants, treeLayout, ROOT_KIND } from './tree';
 
-export type ArrangeLayout = 'force' | 'circle' | 'tree';
+export type ArrangeLayout = 'force' | 'circle' | 'tree' | 'radial';
 
 /** Editor for physics-laid-out graphs: nodes repel, links pull, and layout settles by itself. */
 export class ForceEditor extends Editor {
   /** How nodes are drawn (silhouette and fill style); the renderer reads it every frame. */
   look: NodeLook = { ...DEFAULT_LOOK };
 
-  get shape() { return shapeFor(this.look.shape, this.look.radiusScale); }
+  get shape() { return shapeFor(this.look.shape, this.look.radiusScale, this.look.maxWidth); }
   readonly sim = new Simulation(this.graph);
 
   constructor(...args: ConstructorParameters<typeof Editor>) {
@@ -32,11 +32,13 @@ export class ForceEditor extends Editor {
     else for (const n of this.graph.nodes) n.vx = n.vy = 0;
   }
 
-  /** Arranges nodes once, even while physics is off: 'force' settles the simulation, 'circle' spreads them on a ring. Pinned nodes stay put. */
+  /** Arranges nodes once, even while physics is off: 'force' settles the simulation, 'circle' spreads them on a ring, 'tree' and 'radial' lay out the tree from the root. Pinned nodes stay put. */
   arrange(layout: ArrangeLayout = 'force'): void {
     const nodes = this.graph.nodes.filter(n => !n.pinned);
     if (layout === 'tree') {
       treeLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
+    } else if (layout === 'radial') {
+      radialLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
     } else if (layout === 'circle') {
       const r = Math.max(90, nodes.length * 26 / (2 * Math.PI));
       nodes.forEach((n, i) => {
@@ -104,8 +106,24 @@ export class ForceEditor extends Editor {
     this.sim.reheat(strength);
   }
 
-  override dragStart(_node: GraphNode): void {
+  /** Moving a node carries everything below it in the tree (see `treeLayout`); holding Alt while grabbing moves only that node. Pinned nodes stay put. */
+  dragSubtree = false;
+
+  private carried: GraphNode[] = [];
+
+  override dragStart(node: GraphNode, alone = false): void {
+    this.carried = this.dragSubtree && !alone ? treeDescendants(this.graph, node).filter(n => !n.pinned) : [];
     this.sim.reheat(.3);
+  }
+
+  override dragTo(node: GraphNode, x: number, y: number): void {
+    const dx = x - node.x, dy = y - node.y;
+    super.dragTo(node, x, y);
+    for (const n of this.carried) { n.x += dx; n.y += dy; }
+  }
+
+  override dragEnd(): void {
+    this.carried = [];
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {

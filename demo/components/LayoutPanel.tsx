@@ -12,17 +12,19 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
 
 // NodeGraph: the `nodeShape`, `nodeStyle`, `nodeColor`, `nodeRadiusScale` and `showLabels` props (no colour = default, coloured by group)
 export function NodeStylePanel({ appearance, update }: { appearance: NodeAppearance; update: (patch: Partial<NodeAppearance>) => void }) {
-  const { shape, style, color, radius, labels } = appearance;
+  const { shape, style, color, radius, maxWidth, labels } = appearance;
   const setShape = (shape: NodeShapeKind) => update({ shape });
   const setStyle = (style: NodeStyle) => update({ style });
   const setColor = (color: string | undefined) => update({ color });
   const setRadius = (radius: number) => update({ radius });
+  const setMaxWidth = (maxWidth: number) => update({ maxWidth });
   const setLabels = (labels: boolean) => update({ labels });
   return (
     <Section title="Node style">
       <Choice value={shape} options={['circle', 'box', 'rounded']} onChange={setShape} />
       <Choice value={style} options={['filled', 'outline']} onChange={setStyle} />
       {shape === 'circle' && <Slider label="Radius ×" value={radius} min={0.5} max={4} step={0.1} format={v => v.toFixed(1)} onChange={setRadius} />}
+      {shape !== 'circle' && <Slider label="Max width" value={maxWidth} min={60} max={400} step={10} format={v => String(v)} onChange={setMaxWidth} />}
       <Switch checked={labels} onChange={setLabels}>Show labels</Switch>
       <Switch checked={color !== undefined} onChange={on => setColor(on ? '#ff5555' : undefined)}>Custom colour</Switch>
       {color !== undefined && <input type="color" className="color-input" value={color} onChange={e => setColor(e.target.value)} />}
@@ -66,6 +68,7 @@ export function ForceLayoutPanel({ force, forces, setForces, physics, setPhysics
         <button className="btn" onClick={() => force.current?.arrange('force')}>Arrange ✻</button>
         <button className="btn" onClick={() => force.current?.arrange('circle')}>Arrange ○</button>
         <button className="btn" onClick={() => force.current?.arrange('tree')}>Arrange tree</button>
+        <button className="btn" onClick={() => force.current?.arrange('radial')}>Arrange radial</button>
         <button className="btn" onClick={() => force.current?.fitView()}>Fit view</button>
       </div>
     </Section>
@@ -79,6 +82,7 @@ export function MindMapPanel({ mind, reset }: { mind: { current: NodeGraphHandle
       <p className="hint-text">Right-click a node to add a child. The root can't be deleted.</p>
       <div className="grid-2">
         <button className="btn" onClick={() => mind.current?.arrange('tree')}>Arrange tree</button>
+        <button className="btn" onClick={() => mind.current?.arrange('radial')}>Arrange radial</button>
         <button className="btn" onClick={() => mind.current?.fitView()}>Fit view</button>
         <button className="btn" onClick={reset}>New map</button>
       </div>
@@ -86,9 +90,10 @@ export function MindMapPanel({ mind, reset }: { mind: { current: NodeGraphHandle
   );
 }
 
-// FlowChart: autoLayout(), validate() and the `grid` prop
-export function FlowLayoutPanel({ flow, grid, setGrid, issues, setIssues }: {
+// FlowChart: autoLayout(), validate() and the `grid` and `nodeMaxWidth` props
+export function FlowLayoutPanel({ flow, grid, setGrid, maxWidth, setMaxWidth, issues, setIssues }: {
   flow: { current: FlowChartHandle | null }; grid: number; setGrid: (g: number) => void;
+  maxWidth: number; setMaxWidth: (w: number) => void;
   issues: FlowIssue[] | null; setIssues: (i: FlowIssue[] | null) => void;
 }) {
   return (
@@ -103,6 +108,7 @@ export function FlowLayoutPanel({ flow, grid, setGrid, issues, setIssues }: {
         <button className="btn" onClick={() => setIssues(flow.current?.validate() ?? null)}>Validate</button>
       </div>
       <Switch checked={grid > 0} onChange={on => setGrid(on ? 10 : 0)}>Snap to grid</Switch>
+      <Slider label="Max width" value={maxWidth} min={80} max={400} step={10} format={v => String(v)} onChange={setMaxWidth} />
       {issues && (issues.length ? (
         <ul className="issues">
           {issues.map((i, n) => <li key={n} className={`issue issue--${i.level}`}>{i.message}</li>)}

@@ -13,7 +13,9 @@ export interface NodeGraphProps extends GraphProps {
   physics?: boolean;
   /** Always keep a tree root (kind `root`): deleting it promotes another node, an empty graph gets a new root, and the root can only be moved with `setRoot`. Default: `false`. */
   requireRoot?: boolean;
-  /** Node silhouette: `circle` (default; title above the node unless it fits inside), or `box` / `rounded` which grow to hold the title. */
+  /** Dragging a node also moves everything below it in the tree (the one `arrange('tree')` draws, from the root); hold Alt while grabbing to move only that node. Pinned nodes stay put. Default: the value of `requireRoot`. */
+  dragSubtree?: boolean;
+  /** Node silhouette: `circle` (default; title above the node unless it fits inside), or `box` / `rounded` which grow to hold the title, wrapping onto more lines instead of growing wider than a fixed maximum. */
   nodeShape?: NodeShapeKind;
   /** `filled` (default, coloured by group) or `outline` (hollow ring, nothing in the middle). */
   nodeStyle?: NodeStyle;
@@ -21,6 +23,8 @@ export interface NodeGraphProps extends GraphProps {
   nodeColor?: string;
   /** Multiplier for the circle radius, which otherwise grows with link count. Default: `1`. Ignored by `box` / `rounded`. */
   nodeRadiusScale?: number;
+  /** Widest a `box` / `rounded` node grows before its title wraps onto more lines, in world units. Default: `160`. Ignored by circles. */
+  nodeMaxWidth?: number;
   /** Draw node titles. Default: `true`. */
   showLabels?: boolean;
 }
@@ -28,25 +32,30 @@ export interface NodeGraphProps extends GraphProps {
 export type NodeGraphHandle = GraphHandle & {
   /** Marks a node as the root for `arrange('tree')` (one at a time, shown with a dashed ring); `null` or the current root clears it. */
   setRoot(id: NodeId | null): void;
-  /** Arranges nodes once (works with physics off): 'force' settles the simulation, 'circle' spreads them on a ring, 'tree' lays out a top-down tree/forest. */
+  /** Arranges nodes once (works with physics off): 'force' settles the simulation, 'circle' spreads them on a ring, 'tree' lays out a top-down tree/forest, 'radial' puts the root in the middle with branches fanning outwards. */
   arrange(layout?: ArrangeLayout): void;
 };
 
 /** Physics-driven graph: nodes repel, links pull, and the layout settles by itself. */
 export const NodeGraph = forwardRef<NodeGraphHandle, NodeGraphProps>(function NodeGraph(
-  { forces, physics = true, requireRoot = false, nodeShape = 'circle', nodeStyle = 'filled', nodeColor, nodeRadiusScale = 1, showLabels = true, directed = false, className, style, ...props },
+  { forces, physics = true, requireRoot = false, dragSubtree = requireRoot, nodeShape = 'circle', nodeStyle = 'filled', nodeColor, nodeRadiusScale = 1, nodeMaxWidth = 160, showLabels = true, directed = false, className, style, ...props },
   ref,
 ) {
   const { canvasRef, viewRef } = useGraphView(mountNodeGraph, { ...props, directed });
 
   useEffect(() => {
     const editor = viewRef.current?.editor;
-    if (editor) editor.look = { shape: nodeShape, style: nodeStyle, color: nodeColor, radiusScale: nodeRadiusScale, labels: showLabels };
-  }, [viewRef, nodeShape, nodeStyle, nodeColor, nodeRadiusScale, showLabels]);
+    if (editor) editor.look = { shape: nodeShape, style: nodeStyle, color: nodeColor, radiusScale: nodeRadiusScale, maxWidth: nodeMaxWidth, labels: showLabels };
+  }, [viewRef, nodeShape, nodeStyle, nodeColor, nodeRadiusScale, nodeMaxWidth, showLabels]);
 
   useEffect(() => {
     viewRef.current?.editor.setRequireRoot(requireRoot);
   }, [viewRef, requireRoot]);
+
+  useEffect(() => {
+    const editor = viewRef.current?.editor;
+    if (editor) editor.dragSubtree = dragSubtree;
+  }, [viewRef, dragSubtree]);
 
   useEffect(() => {
     viewRef.current?.editor.setPhysics(physics);

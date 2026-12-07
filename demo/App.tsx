@@ -41,6 +41,7 @@ export function App() {
   const mindNodes = useNodeAppearance('rounded');
   const [linkStyle, setLinkStyle] = useState<LinkStyle>({});
   const [grid, setGrid] = useState(10);
+  const [flowMaxWidth, setFlowMaxWidth] = useState(200);
   const [directed, setDirected] = useState(true);
 
   // State reported back by the graph components' callbacks
@@ -109,11 +110,11 @@ export function App() {
     onContextMenu: (info: ContextMenuInfo) => { setPopup(null); setMenu(info); },
   };
 
-  // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `directed` and run callbacks.
+  // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `nodeMaxWidth`, `directed` and run callbacks.
   const views: Record<Mode, ReactNode> = {
     force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} {...forceNodes.props} directed={directed} />,
     flowchart: (
-      <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
+      <FlowChart ref={flow} {...shared} grid={grid} nodeMaxWidth={flowMaxWidth} directed={directed}
         onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
     ),
     mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot {...mindNodes.props} directed={false} />,
@@ -138,7 +139,7 @@ export function App() {
           {mode === 'force' && <ForceLayoutPanel force={force} forces={forces} setForces={setForces} physics={physics} setPhysics={setPhysics} />}
           {mode === 'force' && <NodeStylePanel appearance={forceNodes.appearance} update={forceNodes.update} />}
           {mode === 'mindmap' && <NodeStylePanel appearance={mindNodes.appearance} update={mindNodes.update} />}
-          {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} issues={issues} setIssues={setIssues} />}
+          {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} maxWidth={flowMaxWidth} setMaxWidth={setFlowMaxWidth} issues={issues} setIssues={setIssues} />}
           {mode === 'mindmap' && <MindMapPanel mind={mind} reset={() => setMindData(newMindMap())} />}
           <LinkStylePanel style={linkStyle} setStyle={setLinkStyle} />
           {mode === 'flowchart' && <RunPanel flow={flow} run={run} />}

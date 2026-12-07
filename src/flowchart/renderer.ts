@@ -2,7 +2,7 @@ import type { Editor } from '../canvas/editor';
 import { Renderer } from '../canvas/renderer';
 import type { GraphLink, GraphNode } from '../core/types';
 import type { FlowEditor } from './editor';
-import { FLOW_FONT, FLOW_KINDS, IO_SKEW, flowShape, shapeOf } from './shape';
+import { FLOW_FONT, FLOW_KINDS, FLOW_LINE_HEIGHT, IO_SKEW, flowCornerRadius, shapeOf } from './shape';
 
 const COLORS = ['#5ab0ff', '#ff7a7a', '#7be08c', '#ffd166', '#c792ea', '#ff9e64'];
 
@@ -48,12 +48,13 @@ export class FlowRenderer extends Renderer {
     const { ctx } = this;
     const { graph, selected } = editor;
     const flagged = (editor as FlowEditor).flagged;
+    const shape = (editor as FlowEditor).shape;
     const run = (editor as FlowEditor).runner?.state;
     const visited = new Set(run?.path);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of graph.nodes) {
-      const { w, h } = flowShape.size(n);
+      const { w, h } = shape.size(n);
       ctx.globalAlpha = focus && !near.has(n) ? .25 : 1;
       ctx.fillStyle = FLOW_KINDS[n.kind ?? '']?.color ?? COLORS[n.group % COLORS.length];
       this.tracePath(n, w, h);
@@ -68,7 +69,9 @@ export class FlowRenderer extends Renderer {
       }
       ctx.font = FLOW_FONT;
       ctx.fillStyle = '#14161c';
-      ctx.fillText(n.label, n.x, n.y + 1);
+      const lines = shape.lines(n);
+      const top = n.y - (lines.length - 1) * FLOW_LINE_HEIGHT / 2;
+      lines.forEach((line, i) => ctx.fillText(line, n.x, top + i * FLOW_LINE_HEIGHT + 1));
       if (n.data && Object.keys(n.data).length) {
         // Marks nodes that carry extra data
         ctx.fillStyle = '#14161c';
@@ -90,10 +93,10 @@ export class FlowRenderer extends Renderer {
         ctx.moveTo(l + IO_SKEW, t); ctx.lineTo(r, t); ctx.lineTo(r - IO_SKEW, b); ctx.lineTo(l, b); ctx.closePath();
         break;
       case 'terminator':
-        ctx.roundRect(l, t, w, h, h / 2);
+        ctx.roundRect(l, t, w, h, flowCornerRadius(h, 'terminator'));
         break;
       default:
-        ctx.roundRect(l, t, w, h, 6);
+        ctx.roundRect(l, t, w, h, flowCornerRadius(h, 'process'));
     }
   }
 }

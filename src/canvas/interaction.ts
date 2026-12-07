@@ -44,7 +44,7 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
     } else if (n) {
       editor.drag = n;
       editor.select(n);
-      editor.dragStart(n);
+      editor.dragStart(n, e.altKey);
       press = p;
     } else {
       const edge = editor.pickEdge(p.x, p.y);

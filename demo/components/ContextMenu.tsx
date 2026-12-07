@@ -1,5 +1,6 @@
 import type { ContextMenuInfo, FlowChartHandle, NodeGraphHandle, GraphHandle, Selection } from '../../src';
 import type { Mode } from '../tabs';
+import { isSmallTree } from '../graphApi';
 
 type Item = [string, () => void] | [string, () => void, 'danger'] | 'sep' | { title: string };
 
@@ -16,7 +17,7 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
     const isRoot = m.node.kind === 'root';
     return [
       { title: m.node.label ?? String(id) },
-      ['Add child', () => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange('tree'); }],
+      ['Add child', () => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange(isSmallTree(h.getData()) ? 'tree' : 'radial'); }],
       ['Rename', () => h.renameSelected()],
       ...(isRoot ? [] : [
         ['Make root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
