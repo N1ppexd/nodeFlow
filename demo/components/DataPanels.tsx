@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { GRAPH_FORMAT_PROMPT, randomGraphData, type GraphData, type GraphHandle } from '../../src';
+import { GRAPH_FORMAT_PROMPT, graphToDot, graphToMermaid, parseDot, parseMermaid, randomGraphData, type GraphData, type GraphHandle } from '../../src';
 import { DEFAULT_COUNT, MINDMAP_EXAMPLE, NPC_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
 import { GRAPH_EXAMPLES } from '../graph_examples';
 import type { Mode } from '../tabs';
+import type { DataPreview } from './JsonPanel';
 import { Section, Switch } from './ui';
 
 const attempt = (fn: () => void, what: string) => {
@@ -63,12 +64,15 @@ export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => G
 
 // Text format in, text / JSON out: loadText(), toText(), getData()
 export function DataPanel({ mode, api, json, setJson, stringify, render }: {
-  mode: Mode; api: () => GraphHandle | null; json: string | null; setJson: (updater: (j: string | null) => string | null) => void; stringify: () => string;
-  render: () => string;
+  mode: Mode; api: () => GraphHandle | null; json: DataPreview | null; setJson: (updater: (j: DataPreview | null) => DataPreview | null) => void; stringify: () => string;
+  render: () => DataPreview;
 }) {
   const [definition, setDefinition] = useState('');
+  const [definitionFormat, setDefinitionFormat] = useState<'text' | 'mermaid' | 'dot'>('text');
   const [copyStatus, setCopyStatus] = useState<{ mode: Mode; message: string; error: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const editorDialog = useRef<HTMLDialogElement>(null);
+  const expandedInput = useRef<HTMLTextAreaElement>(null);
 
   const copyPrompt = async () => {
     const prompt = `${GRAPH_FORMAT_PROMPT}\n\n${AI_MODE_INSTRUCTIONS[mode]}\nThe example above is a flowchart example; adapt the output to the requested graph type.\nWait for my graph description before generating the graph.`;
@@ -88,18 +92,54 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
     a.click();
   };
 
+  const applyDefinition = () => attempt(() => {
+    const handle = api();
+    if (!handle) return;
+    if (definitionFormat === 'text') handle.loadText(definition);
+    else if (mode === 'flowchart') handle.load(definitionFormat === 'mermaid' ? parseMermaid(definition) : parseDot(definition));
+  }, 'Could not parse');
+
+  const currentDefinition = () => attempt(() => {
+    const handle = api();
+    if (!handle) return;
+    setDefinition(definitionFormat === 'text' ? handle.toText()
+      : definitionFormat === 'mermaid' ? graphToMermaid(handle.getData()) : graphToDot(handle.getData()));
+  }, 'Could not export');
+
+  const formatSelector = (label: string) => (
+    <select className="field" aria-label={label} value={definitionFormat}
+      onChange={e => {
+        const value = e.target.value;
+        if (value === 'text' || value === 'mermaid' || value === 'dot') setDefinitionFormat(value);
+      }}>
+      <option value="text">Text / JSON</option>
+      <option value="mermaid">Mermaid</option>
+      <option value="dot">DOT</option>
+    </select>
+  );
+  const placeholder = definitionFormat === 'mermaid' ? 'flowchart TB\nA([Start]) --> B{Ready?}\nB -->|Yes| C([Done])'
+    : definitionFormat === 'dot' ? 'digraph {\n  A [label="Start", shape=oval];\n  A -> B [label="Next"];\n}'
+    : 'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nA @ 0,0   (fixed position)';
+  const importDisabled = mode !== 'flowchart' && definitionFormat !== 'text';
+
   return (
     <Section title="Data">
       <button className="btn" onClick={copyPrompt}>Copy AI prompt</button>
       <p className="hint-text">Paste the prompt into an AI chat, describe your graph, then paste its plain text reply below and click Apply.</p>
       {copyStatus?.mode === mode && <p className={copyStatus.error ? 'form-error' : 'hint-text'} role="status">{copyStatus.message}</p>}
+      {formatSelector('Data format')}
       <textarea className="field" spellCheck={false} rows={6} value={definition}
         onChange={e => setDefinition(e.target.value)}
-        placeholder={'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nA @ 0,0   (fixed position)'} />
+        placeholder={placeholder} />
+      <button className="btn" onClick={() => { editorDialog.current?.showModal(); expandedInput.current?.focus(); }}>
+        Expand editor
+      </button>
       <div className="grid-2">
-        <button className="btn btn--primary" onClick={() => attempt(() => api()?.loadText(definition), 'Could not parse')}>Apply</button>
-        <button className="btn" onClick={() => setDefinition(api()?.toText() ?? '')}>Current as text</button>
+        <button className="btn btn--primary" disabled={importDisabled} onClick={applyDefinition}>Apply</button>
+        <button className="btn" onClick={currentDefinition}>Current as {definitionFormat}</button>
       </div>
+      {definitionFormat !== 'text' && <p className="hint-text">Diagram export omits IDs and nodeFlow-specific data. Use JSON for lossless storage.</p>}
+      {mode !== 'flowchart' && definitionFormat !== 'text' && <p className="hint-text">Mermaid and DOT import is available in Flowchart mode.</p>}
       <div className="grid-2">
         <button className="btn" onClick={() => fileInput.current?.click()}>Load JSON</button>
         <button className="btn" onClick={saveFile}>Save JSON</button>
@@ -115,6 +155,22 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
         }
         e.target.value = '';
       }} />
+      <dialog ref={editorDialog} className="data-editor" aria-labelledby="data-editor-title">
+        <div className="data-editor__head">
+          <h2 id="data-editor-title">Edit graph data</h2>
+          <button className="btn btn--small" onClick={() => editorDialog.current?.close()}>Close</button>
+        </div>
+        <div className="data-editor__body">
+          {formatSelector('Editor format')}
+          <textarea ref={expandedInput} className="field data-editor__input" aria-label="Graph data"
+            spellCheck={false} value={definition} onChange={e => setDefinition(e.target.value)} placeholder={placeholder} />
+          {importDisabled && <p className="hint-text">Mermaid and DOT import is available in Flowchart mode.</p>}
+          <div className="data-editor__actions">
+            <button className="btn" onClick={currentDefinition}>Current as {definitionFormat}</button>
+            <button className="btn btn--primary" disabled={importDisabled} onClick={applyDefinition}>Apply</button>
+          </div>
+        </div>
+      </dialog>
     </Section>
   );
 }

@@ -5,6 +5,7 @@ An interactive node graph editor with a framework-agnostic canvas core and thin 
 - **NodeGraph**: free-form graphs with optional physics, layouts, and node and link weights.
 - **FlowChart**: shaped nodes, labelled and routed links, auto-layout, validation, and a step-by-step runner.
 - Both share a data model with arbitrary JSON node data and a compact text format.
+- Export graphs as Mermaid or DOT, and import a documented subset of either into flowcharts.
 
 ## Demo
 

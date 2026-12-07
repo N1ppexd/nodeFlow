@@ -3,11 +3,14 @@ import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphPro
 import type { RunState } from './run';
 import type { FlowDirection } from './layout';
 import type { FlowIssue } from './validate';
+import { DEFAULT_MAX_WIDTH } from './shape';
 import { mountFlowchart } from './view';
 
 export interface FlowChartProps extends GraphProps {
   /** Dragged nodes snap to this grid size; 0 turns snapping off. Default 10. */
   grid?: number;
+  /** Widest a node grows, in world units, before its title wraps onto more lines. Default 200. Changing it doesn't move nodes. */
+  nodeMaxWidth?: number;
   /** Called when a run starts, steps or stops (see `run` on the ref). Gives the current node with its `data`. */
   onRunChange?: (state: RunState) => void;
 }
@@ -31,14 +34,16 @@ export interface FlowChartHandle extends GraphHandle {
 
 /** Flowchart: no physics, nodes stay where placed; shaped boxes, labelled links, snapping, auto-layout, validation. */
 export const FlowChart = forwardRef<FlowChartHandle, FlowChartProps>(function FlowChart(
-  { grid = 10, directed = true, onRunChange, className, style, ...props },
+  { grid = 10, nodeMaxWidth = DEFAULT_MAX_WIDTH, directed = true, onRunChange, className, style, ...props },
   ref,
 ) {
-  const { canvasRef, viewRef } = useGraphView(mountFlowchart, { ...props, directed });
+  const { canvasRef, viewRef } = useGraphView(canvas => mountFlowchart(canvas, nodeMaxWidth), { ...props, directed });
 
   const onRun = useRef(onRunChange);
   onRun.current = onRunChange;
   useEffect(() => viewRef.current?.editor.onRun(s => onRun.current?.(s)), [viewRef]);
+
+  useEffect(() => viewRef.current?.editor.setMaxWidth(nodeMaxWidth), [viewRef, nodeMaxWidth]);
 
   useEffect(() => {
     if (viewRef.current) viewRef.current.editor.grid = grid;

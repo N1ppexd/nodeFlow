@@ -286,8 +286,8 @@ export abstract class Editor {
 
   // ---- Pointer and keyboard behaviour; subclasses override what differs ----
 
-  /** A node was grabbed. */
-  dragStart(_node: GraphNode): void {}
+  /** A node was grabbed; `alone` is true when Alt was held. */
+  dragStart(_node: GraphNode, _alone = false): void {}
 
   /** A node drag or click finished. */
   dragEnd(_node: GraphNode): void {}

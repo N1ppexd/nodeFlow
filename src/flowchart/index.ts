@@ -11,3 +11,5 @@ export { FLOW_KINDS } from './shape';
 export type { FlowShape } from './shape';
 export { FlowRunner } from './run';
 export type { RunChoice, RunState } from './run';
+export { parseMermaid } from '../core/mermaid';
+export { parseDot } from '../core/dot';

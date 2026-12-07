@@ -45,19 +45,34 @@ Extra `NodeGraph` props:
 - `forces`: Optional `repel`, `linkDistance`, `linkStrength`, and `centerStrength`.
 - `physics`: Defaults to `true`; `false` freezes the layout so nodes only move when dragged.
 - `requireRoot`: Defaults to `false`. Keeps one root node: deleting it promotes another, and an empty graph gets a new "Root" node. The root can only be moved with `setRoot`.
-- `nodeShape`: `'circle'` (default), `'box'`, or `'rounded'`. Boxes grow to hold the title; circles draw the title inside only if it fits, otherwise above.
+- `dragSubtree`: Defaults to the value of `requireRoot`. Dragging a node also moves everything below it in the tree `arrange('tree')` would draw (dragging the root moves its whole map); hold Alt while grabbing to move only that node. Pinned nodes stay put.
+- `nodeShape`: `'circle'` (default), `'box'`, or `'rounded'`. Boxes grow to hold the title, wrapping long titles onto several lines instead of growing wider; circles draw the title inside only if it fits, otherwise above.
 - `nodeStyle`: `'filled'` (default), coloured by `group`, or `'outline'`, a hollow ring.
 - `nodeColor`: One CSS colour for every node's fill or ring; defaults to the colour for its `group`.
 - `nodeRadiusScale`: Multiplier for the circle radius, which grows with link count; defaults to `1` and is ignored by boxes.
+- `nodeMaxWidth`: Widest a `box` / `rounded` node grows, in world units, before its title wraps onto more lines; defaults to `160` and is ignored by circles. Changing it doesn't move nodes.
 - `showLabels`: Defaults to `true`; `false` hides node titles.
 
-`FlowChart` also takes `grid`: the snap size for dragged nodes (default 10, `0` = off).
+`FlowChart` also takes `grid`: the snap size for dragged nodes (default 10, `0` = off), and `nodeMaxWidth`: the widest a node grows, in world units, before its title wraps onto more lines (default `200`; decisions grow taller since a diamond only fits text in its middle). Changing it doesn't move nodes.
 
 Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
 
-`NodeGraph` adds: `arrange('force' | 'circle' | 'tree')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` starts from.
+`NodeGraph` adds: `arrange('force' | 'circle' | 'tree' | 'radial')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. `'radial'` puts the root in the middle, spreads its children evenly around it and fans deeper nodes out inside their parent's sector, away from the root.
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `resetSelectedRoute()`, `validate()`, `clearIssues()`.
+
+### Mermaid and DOT
+
+`graphToMermaid(data)` and `graphToDot(data)` export any `GraphData` and are available from all entry points. `parseMermaid(text)` and `parseDot(text)` import the supported flowchart subset and are exported from `nodeflow/flowchart` and `nodeflow`. They return `GraphData` or throw on invalid or unsupported input.
+
+```tsx
+import { graphToMermaid, parseMermaid } from 'nodeflow/flowchart';
+
+const diagram = graphToMermaid(ref.current!.getData());
+ref.current!.load(parseMermaid(diagram));
+```
+
+See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text.
 
 ### Using both in one app
 

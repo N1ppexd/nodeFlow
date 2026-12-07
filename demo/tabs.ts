@@ -29,7 +29,7 @@ export const TABS: GraphTab[] = [
     id: 'flowchart', label: 'Flowchart',
     shortcuts: [...COMMON_SHORTCUTS, ['Drag link', 'Move a link segment'], ['Drag endpoint', 'Change the selected link attachment side'], ['U', 'Reset selected link route'], ['K', 'Cycle node kind'], ['L', 'Label selected edge (or double-click it)']],
   },
-  { id: 'mindmap', label: 'Mind map', shortcuts: [...COMMON_SHORTCUTS, ['Right-click node', 'Add child, rename, make root']] },
+  { id: 'mindmap', label: 'Mind map', shortcuts: [...COMMON_SHORTCUTS, ['Drag node', 'Move node with its children'], ['Alt + drag node', 'Move only that node'], ['Right-click node', 'Add child, rename, make root']] },
 ];
 
 export const tabLabel = (mode: Mode) => TABS.find(t => t.id === mode)?.label;

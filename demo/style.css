@@ -43,7 +43,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   overflow: hidden;
 }
 .panel { left: 12px; width: 272px; }
-.json-panel { right: 12px; width: 340px; top: 56px; }
+.json-panel { right: 12px; width: min(340px, calc(100vw - 24px)); top: 56px; }
 
 /* ---------- Top tabs and shortcuts help ---------- */
 .tabs {
@@ -235,8 +235,10 @@ kbd {
 }
 
 /* ---------- JSON panel ---------- */
-.json-panel__head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.json-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .json-panel__head h2 { flex: 1; margin: 0; font-size: 13px; }
+.json-panel__actions { display: flex; justify-content: flex-end; gap: 6px; width: 100%; }
+.json-panel__error { padding: 12px; }
 .json-panel pre {
   flex: 1;
   margin: 0;
@@ -247,6 +249,28 @@ kbd {
   scrollbar-width: thin;
   scrollbar-color: var(--surface-3) transparent;
 }
+
+/* ---------- Expanded data editor ---------- */
+.data-editor {
+  width: min(900px, calc(100vw - 32px));
+  height: min(720px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px #0008;
+}
+.data-editor::backdrop { background: #000a; }
+.data-editor[open] { display: flex; flex-direction: column; }
+.data-editor__head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.data-editor__head h2 { flex: 1; margin: 0; font-size: 14px; }
+.data-editor__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.data-editor__body select { max-width: 220px; }
+textarea.field.data-editor__input { flex: 1; min-height: 0; resize: none; font-size: 14px; }
+.data-editor__actions { display: flex; justify-content: flex-end; gap: 6px; }
 
 /* ---------- Inspector and validation ---------- */
 .field-label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; }

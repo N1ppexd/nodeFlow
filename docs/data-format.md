@@ -36,6 +36,25 @@ A [3]             # node weight
 
 In `FlowChart`, `A -> B` and `B -> A` can coexist; any other duplicate link between the same two nodes is ignored. `NodeGraph` is a multigraph: any number of links may join the same two nodes, drawn as separate curves, and a node may link to itself (`A -> A`, drawn as a loop).
 
+## Mermaid and DOT
+
+Export any graph with `graphToMermaid(data)` or `graphToDot(data)` from any entry point. Import flowcharts with `parseMermaid(text)` or `parseDot(text)` from `nodeflow/flowchart` or `nodeflow`, then pass the returned `GraphData` to `FlowChart` or its `load` handle. These functions throw on unsupported or invalid input. In the demo's **Data** panel, choose a format and select **Current as mermaid/dot** to export; in Flowchart mode, paste a diagram and select **Apply** to import. **Expand editor** opens a larger editor for the same text and format. **Show data** also displays and copies Mermaid or DOT alongside text and JSON.
+
+The supported subset is deliberately smaller than the full languages:
+
+- **Mermaid:** `flowchart` or `graph` followed by `TB`, `TD`, `BT`, `LR` or `RL`; one statement per line, optionally ending in `;`. Whole-line `%%` comments are accepted. Nodes have alphanumeric/underscore IDs (starting with a letter or underscore, or all digits), optionally followed by `[box]`, `{decision}`, `([terminator])` or `[/input/output/]`. Labels may be quoted; supported Mermaid entities are numeric (`#35;`) or `#quot;`, `#amp;`, `#lt;`, `#gt;`. Links use `-->` or `---`, optionally followed by `|label|`, and can be chained. Subgraphs, directives, styling and other node/link shapes are not supported.
+- **DOT:** `graph` or `digraph`, an optional graph ID, node statements, `--` or `->` link statements and chains. IDs can be quoted; quoted strings support `\"`, `\\` and `\n`. `//`, `#` and `/* ... */` comments are accepted. Node attributes are `label` and `shape` (`box`, `rectangle`, `diamond`, `parallelogram`, `oval`, `ellipse`); link attributes are `label` and, in a digraph, `dir=none`. A standalone `rankdir=TB/BT/LR/RL` is accepted. Subgraphs, default attributes, HTML labels and other attributes are not supported.
+- FlowChart cannot represent self-links or parallel links other than opposite directed arrows, so import rejects them rather than silently discarding them.
+
+Exports use generated IDs, so original node IDs (including number versus string) are not preserved. Topology, displayed labels, link direction and supported shapes are preserved, but positions, pinned state, waypoints, weights, groups, arbitrary data, custom kinds and styles are not. Mermaid and DOT represent `start` and `end` with the same terminator shape: on import, a terminator with outgoing but no incoming links becomes `start`, one with incoming but no outgoing links becomes `end`, and other terminators become plain process nodes. Undirected links count as both incoming and outgoing. Verify kinds before validation or running a flowchart. Imported direction hints do not control layout; `FlowChart` auto-arranges unpositioned nodes top-to-bottom. JSON remains the lossless format.
+
+```mermaid
+flowchart TB
+  Begin([Start]) --> Choice{Ready?}
+  Choice -->|Yes| Done([Finish])
+  Choice -->|No| Input[/Read input/]
+```
+
 ## Generating graphs with AI
 
 1. Put `GRAPH_FORMAT_PROMPT` (the syntax rules plus an example) in your system prompt.

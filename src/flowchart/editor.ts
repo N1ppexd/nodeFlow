@@ -3,7 +3,7 @@ import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types';
 import { layeredLayout, type FlowDirection } from './layout';
 import { FlowRouter } from './router';
 import { FlowRunner, type RunState } from './run';
-import { flowShape } from './shape';
+import { createFlowShape } from './shape';
 import { validateFlowchart, type FlowIssue } from './validate';
 
 /** Kinds that `cycleKind` steps through (undefined = plain process box). */
@@ -11,7 +11,7 @@ const KIND_CYCLE: (string | undefined)[] = [undefined, 'start', 'end', 'decision
 
 /** Editor for flowcharts: no physics, shaped boxes, labelled links, snapping, auto-layout and validation. */
 export class FlowEditor extends Editor {
-  readonly shape = flowShape;
+  readonly shape = createFlowShape();
   override readonly supportsWeights = false;
   /** Dragged nodes snap to this grid size in world units; 0 turns snapping off. */
   grid = 10;
@@ -41,6 +41,11 @@ export class FlowEditor extends Editor {
     this.flagged.clear();
     this.runStop();
     if (data.nodes.some(n => n.x == null || n.y == null)) this.arrange('TB');
+  }
+
+  /** Sets how wide nodes grow before their titles wrap. Doesn't move nodes; routes follow the new sizes. */
+  setMaxWidth(width: number): void {
+    this.shape.maxWidth = width;
   }
 
   /** Arranges all nodes in layers following link direction (source -> target). */

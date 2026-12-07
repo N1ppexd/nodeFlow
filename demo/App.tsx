@@ -1,19 +1,22 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES, ROOT_KIND,
+  FlowChart, NodeGraph, randomGraphData, graphToText, graphToMermaid, graphToDot, DEFAULT_FORCES,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
-  type NodeData, type NodeId, type Selection, type ContextMenuInfo, type NodeShapeKind, type NodeStyle, type LinkStyle,
+  type NodeData, type NodeId, type Selection, type ContextMenuInfo, type LinkStyle,
 } from '../src';
 import { TABS, tabLabel, type Mode } from './tabs';
 import { DEFAULT_COUNT, newMindMap } from './examples';
+import { arrangeOnLoad } from './graphApi';
+import { useNodeAppearance } from './nodeAppearance';
 import { TopBar } from './components/TopBar';
 import { ContextMenu } from './components/ContextMenu';
 import { NodePopup } from './components/NodePopup';
-import { JsonPanel, type DataFormat } from './components/JsonPanel';
+import { JsonPanel, type DataFormat, type DataPreview } from './components/JsonPanel';
 import { RunPanel } from './components/RunPanel';
 import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
 import { SelectedPanel } from './components/SelectedPanel';
 import { DataPanel, GeneratePanel, OptionsPanel } from './components/DataPanels';
+import { AiPanel } from './components/AiPanel';
 
 const NO_SELECTION: Selection = { node: null, link: null, nodes: [] };
 
@@ -34,18 +37,11 @@ export function App() {
   // Props of the graph components
   const [forces, setForces] = useState(DEFAULT_FORCES);
   const [physics, setPhysics] = useState(true);
-  const [nodeShape, setNodeShape] = useState<NodeShapeKind>('circle');
-  const [nodeStyle, setNodeStyle] = useState<NodeStyle>('filled');
-  const [mindShape, setMindShape] = useState<NodeShapeKind>('rounded');
-  const [mindStyle, setMindStyle] = useState<NodeStyle>('filled');
-  const [nodeColor, setNodeColor] = useState<string>();
-  const [nodeRadius, setNodeRadius] = useState(1);
-  const [showLabels, setShowLabels] = useState(true);
+  const forceNodes = useNodeAppearance('circle');
+  const mindNodes = useNodeAppearance('rounded');
   const [linkStyle, setLinkStyle] = useState<LinkStyle>({});
-  const [mindRadius, setMindRadius] = useState(1);
-  const [mindLabels, setMindLabels] = useState(true);
-  const [mindColor, setMindColor] = useState<string>();
   const [grid, setGrid] = useState(10);
+  const [flowMaxWidth, setFlowMaxWidth] = useState(200);
   const [directed, setDirected] = useState(true);
 
   // State reported back by the graph components' callbacks
@@ -58,29 +54,30 @@ export function App() {
   // Demo-only UI state
   const [popupOn, setPopupOn] = useState(true);
   const [issues, setIssues] = useState<FlowIssue[] | null>(null);
-  const [json, setJson] = useState<string | null>(null); // null = hidden
+  const [json, setJson] = useState<DataPreview | null>(null); // null = hidden
   const [format, setFormat] = useState<DataFormat>('text');
 
-  // Whichever graph component is currently mounted. A node graph with a root arranges as a tree after loading, otherwise it settles with the force layout (`arrange('force')`; pinned nodes, e.g. those with `@ x,y`, stay put).
+  // Whichever graph component is currently mounted
   const api = (): GraphHandle | null => {
     if (mode === 'flowchart') return flow.current;
     const h = mode === 'force' ? force.current : mind.current;
-    return h && {
-      ...h,
-      loadText: (text: string) => {
-        h.loadText(text);
-        const rooted = h.getData().nodes.some(n => n.kind === ROOT_KIND);
-        h.arrange(rooted ? 'tree' : 'force');
-        h.fitView();
-      },
-    };
+    return h && arrangeOnLoad(h);
   };
 
   const data = { force: forceData, flowchart: flowData, mindmap: mindData }[mode];
   const setData = { force: setForceData, flowchart: setFlowData, mindmap: setMindData }[mode];
   const stringify = (d?: GraphData) => JSON.stringify(d ?? api()?.getData(), null, 2);
-  // What the data panel shows: the graph as text (toText) or as JSON (getData)
-  const render = (f: DataFormat = format, d?: GraphData) => (f === 'text' ? api()?.toText() ?? '' : stringify(d));
+  const render = (f: DataFormat = format, d?: GraphData): DataPreview => {
+    try {
+      const graph = d ?? api()?.getData();
+      if (!graph) return { error: 'Could not display data: graph is not ready.' };
+      return { text: f === 'text' ? graphToText(graph)
+        : f === 'json' ? stringify(graph)
+        : f === 'mermaid' ? graphToMermaid(graph) : graphToDot(graph) };
+    } catch (error) {
+      return { error: `Could not display ${f}: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  };
 
   // The two modes are separate components, so the mode being left saves its graph and the other one restores its own.
   const switchMode = (next: Mode) => {
@@ -113,14 +110,14 @@ export function App() {
     onContextMenu: (info: ContextMenuInfo) => { setPopup(null); setMenu(info); },
   };
 
-  // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `directed` and run callbacks.
+  // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `nodeMaxWidth`, `directed` and run callbacks.
   const views: Record<Mode, ReactNode> = {
-    force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} nodeShape={nodeShape} nodeStyle={nodeStyle} nodeColor={nodeColor} nodeRadiusScale={nodeRadius} showLabels={showLabels} directed={directed} />,
+    force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} {...forceNodes.props} directed={directed} />,
     flowchart: (
-      <FlowChart ref={flow} {...shared} grid={grid} directed={directed}
+      <FlowChart ref={flow} {...shared} grid={grid} nodeMaxWidth={flowMaxWidth} directed={directed}
         onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
     ),
-    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot nodeShape={mindShape} nodeStyle={mindStyle} nodeColor={mindColor} nodeRadiusScale={mindRadius} showLabels={mindLabels} directed={false} />,
+    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot {...mindNodes.props} directed={false} />,
   };
 
   const status = selection.link
@@ -140,9 +137,9 @@ export function App() {
 
         <div className="panel__scroll">
           {mode === 'force' && <ForceLayoutPanel force={force} forces={forces} setForces={setForces} physics={physics} setPhysics={setPhysics} />}
-          {mode === 'force' && <NodeStylePanel shape={nodeShape} setShape={setNodeShape} style={nodeStyle} setStyle={setNodeStyle} color={nodeColor} setColor={setNodeColor} radius={nodeRadius} setRadius={setNodeRadius} labels={showLabels} setLabels={setShowLabels} />}
-          {mode === 'mindmap' && <NodeStylePanel shape={mindShape} setShape={setMindShape} style={mindStyle} setStyle={setMindStyle} color={mindColor} setColor={setMindColor} radius={mindRadius} setRadius={setMindRadius} labels={mindLabels} setLabels={setMindLabels} />}
-          {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} issues={issues} setIssues={setIssues} />}
+          {mode === 'force' && <NodeStylePanel appearance={forceNodes.appearance} update={forceNodes.update} />}
+          {mode === 'mindmap' && <NodeStylePanel appearance={mindNodes.appearance} update={mindNodes.update} />}
+          {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} maxWidth={flowMaxWidth} setMaxWidth={setFlowMaxWidth} issues={issues} setIssues={setIssues} />}
           {mode === 'mindmap' && <MindMapPanel mind={mind} reset={() => setMindData(newMindMap())} />}
           <LinkStylePanel style={linkStyle} setStyle={setLinkStyle} />
           {mode === 'flowchart' && <RunPanel flow={flow} run={run} />}
@@ -151,6 +148,7 @@ export function App() {
             <OptionsPanel popupOn={popupOn} setPopupOn={on => { setPopupOn(on); setPopup(null); }} directed={directed} setDirected={setDirected} />
           )}
           <GeneratePanel mode={mode} api={api} setData={setData} />
+          <AiPanel mode={mode} api={api} />
           <DataPanel mode={mode} api={api} json={json} setJson={setJson} stringify={stringify} render={() => render()} />
         </div>
 

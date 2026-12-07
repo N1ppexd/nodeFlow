@@ -6,5 +6,7 @@ export { randomGraphData } from './core/graph';
 export { GRAPH_FORMAT_PROMPT, cleanAIText, loadFromAIText } from './core/ai';
 export type { AIGraphResult } from './core/ai';
 export { graphToText, parseDefinition, parseText } from './core/format';
+export { graphToMermaid } from './core/mermaid';
+export { graphToDot } from './core/dot';
 export type { GraphData, LinkData, NodeData, NodeId, Selection, ContextMenuInfo } from './core/types';
 export type { GraphHandle, GraphProps } from './react/shared';
