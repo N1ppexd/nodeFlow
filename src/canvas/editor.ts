@@ -22,9 +22,24 @@ export interface NodeShape {
   boundary(n: GraphNode, tx: number, ty: number): { x: number; y: number };
 }
 
+/**
+ * What a commit changed: `edit` = graph structure or metadata (nodes, links, labels, kinds, data, weights, direction, root);
+ * `layout` = only positions, link routes (waypoints) or pins.
+ */
+export type CommitKind = 'edit' | 'layout';
+
+/** One user action or library call, reported once however many modifications it made. */
+export interface ChangeEvent {
+  data: GraphData;
+  kind: CommitKind;
+}
+
 export interface EditorEvents {
-  /** Graph structure or node metadata changed through an edit (not on layout movement or loadGraph). */
-  change: GraphData;
+  /**
+   * One commit: emitted once per action, never while the pointer moves (a drag commits when it ends).
+   * Not emitted by loadGraph or by physics movement.
+   */
+  change: ChangeEvent;
   selection: Selection;
   /** A node was clicked (pressed and released without dragging). x/y are canvas pixel coordinates. */
   nodeclick: { node: NodeData; x: number; y: number };
@@ -86,8 +101,44 @@ export abstract class Editor {
     this.listeners[event].forEach(fn => fn(payload));
   }
 
-  protected emitChange(): void {
-    this.emit('change', this.graph.toData());
+  // ---- Commits: one change event per action ----
+
+  private batchDepth = 0;
+  private pendingCommit: CommitKind | null = null;
+  private pendingSelection = false;
+
+  /** Records that the current action changed the graph; reported when the outermost batch ends. An edit outranks a layout change. */
+  protected commit(kind: CommitKind): void {
+    this.pendingCommit = this.pendingCommit === 'edit' ? 'edit' : kind;
+    if (!this.batchDepth) this.flush();
+  }
+
+  /** Reports the selection, once per batch. */
+  protected emitSelection(): void {
+    this.pendingSelection = true;
+    if (!this.batchDepth) this.flush();
+  }
+
+  /** Runs `fn` as one action: its commits and selection events are reported once, after it returns. */
+  protected batch<T>(fn: () => T): T {
+    this.batchDepth++;
+    try {
+      return fn();
+    } finally {
+      if (!--this.batchDepth) this.flush();
+    }
+  }
+
+  /** Runs before an edit is reported (not a layout change): subclasses restore invariants and drop state that described the old graph. */
+  protected afterEdit(): void {}
+
+  private flush(): void {
+    const kind = this.pendingCommit, selection = this.pendingSelection;
+    this.pendingCommit = null;
+    this.pendingSelection = false;
+    if (kind === 'edit') this.afterEdit();
+    if (selection) this.emit('selection', this.getSelection());
+    if (kind) this.emit('change', { data: this.graph.toData(), kind });
   }
 
   /** Called after the graph structure changed; subclasses restart their layout here. */
@@ -111,7 +162,7 @@ export abstract class Editor {
     this.group.clear();
     this.selected = node;
     this.selectedEdge = edge;
-    this.emit('selection', this.getSelection());
+    this.emitSelection();
   }
 
   /** Selects exactly these nodes. */
@@ -120,7 +171,7 @@ export abstract class Editor {
     this.group = new Set(nodes);
     this.selected = nodes[nodes.length - 1];
     this.selectedEdge = null;
-    this.emit('selection', this.getSelection());
+    this.emitSelection();
   }
 
   /** Adds the node to the selection, or removes it if already selected. */
@@ -191,13 +242,13 @@ export abstract class Editor {
     if (this.readOnly) return;
     this.graph.addNode(pos, this.selected, this.defaultDirected);
     this.relayout(1);
-    this.emitChange();
+    this.commit('edit');
   }
 
   addLink(a: GraphNode, b: GraphNode): void {
     if (this.readOnly || !this.graph.addLink(a, b, this.defaultDirected)) return;
     this.relayout(1);
-    this.emitChange();
+    this.commit('edit');
   }
 
   /** Changes a node's title, kind or data. Fields left out of the patch are unchanged. */
@@ -208,8 +259,8 @@ export abstract class Editor {
     if (patch.kind !== undefined) node.kind = patch.kind ?? undefined;
     if (patch.data !== undefined) node.data = patch.data ? JSON.parse(JSON.stringify(patch.data)) : undefined;
     if (patch.weight !== undefined && this.supportsWeights) node.weight = validWeight(patch.weight);
-    if (node === this.selected) this.emit('selection', this.getSelection());
-    this.emitChange();
+    if (node === this.selected) this.emitSelection();
+    this.commit('edit');
   }
 
   /** Renames the selected node; asks via promptText when no label is given. */
@@ -266,12 +317,16 @@ export abstract class Editor {
   }
 
   private afterLinkEdit(): void {
-    this.emit('selection', this.getSelection());
-    this.emitChange();
+    this.emitSelection();
+    this.commit('edit');
   }
 
   deleteSelected(): void {
     if (this.readOnly) return;
+    this.batch(() => this.deleteSelection());
+  }
+
+  private deleteSelection(): void {
     if (this.selectedEdge) {
       this.graph.removeLink(this.selectedEdge);
       this.select(null);
@@ -281,16 +336,24 @@ export abstract class Editor {
       this.select(null);
     } else return;
     this.relayout(.5);
-    this.emitChange();
+    this.commit('edit');
   }
 
   // ---- Pointer and keyboard behaviour; subclasses override what differs ----
 
-  /** A node was grabbed; `alone` is true when Alt was held. */
-  dragStart(_node: GraphNode, _alone = false): void {}
+  private dragMoved = false;
 
-  /** A node drag or click finished. */
-  dragEnd(_node: GraphNode): void {}
+  /** A node was grabbed; `alone` is true when Alt was held. Overrides must call super. */
+  dragStart(_node: GraphNode, _alone = false): void {
+    this.dragMoved = false;
+  }
+
+  /** A node drag or click finished; commits a layout change if the drag moved anything. Overrides must call super. */
+  dragEnd(_node?: GraphNode): void {
+    if (!this.dragMoved) return;
+    this.dragMoved = false;
+    this.commit('layout');
+  }
 
   /** A node was clicked without being dragged; reports it to `nodeclick` listeners. */
   clickNode(node: GraphNode, x: number, y: number): void {
@@ -299,7 +362,9 @@ export abstract class Editor {
 
   /** The grabbed node moved to a world position. */
   dragTo(node: GraphNode, x: number, y: number): void {
+    if (node.x === x && node.y === y) return;
     node.x = x; node.y = y;
+    this.dragMoved = true;
   }
 
   /** Optional link-segment dragging hooks. Coordinates are in world space. */

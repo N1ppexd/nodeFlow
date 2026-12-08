@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import type { Editor, LinkStyle, NodePatch } from '../canvas/editor';
+import type { CommitKind, Editor, LinkStyle, NodePatch } from '../canvas/editor';
 import type { GraphView } from '../canvas/view';
 import { graphToText, parseDefinition } from '../core/format';
 import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types';
@@ -14,8 +14,12 @@ export interface GraphProps {
   linkStyle?: LinkStyle;
   /** Disables adding, removing and renaming. Nodes can still be dragged. */
   readOnly?: boolean;
-  /** Called after an edit (add/remove node or link, rename, node data, pin). Receives the new graph. */
-  onChange?: (data: GraphData) => void;
+  /**
+   * Called once per action that changed the graph, with the new graph. `kind` is `'edit'` for structure and metadata
+   * (nodes, links, labels, kinds, data, weights, direction) and `'layout'` for positions, routes and pins
+   * (drag end, arrange, pin). Not called while dragging, on `data` reloads or for physics movement.
+   */
+  onChange?: (data: GraphData, info: { kind: CommitKind }) => void;
   onSelectionChange?: (selection: Selection) => void;
   /**
    * A node was clicked (not dragged). Gives the full node, `data` included, and the click position in
@@ -77,9 +81,9 @@ export function useGraphView<E extends Editor>(
     const view = mount(canvasRef.current!);
     viewRef.current = view;
     lastEmitted.current = null;
-    const offChange = view.editor.on('change', d => {
-      lastEmitted.current = d;
-      callbacks.current.onChange?.(d);
+    const offChange = view.editor.on('change', ({ data, kind }) => {
+      lastEmitted.current = data;
+      callbacks.current.onChange?.(data, { kind });
     });
     const offSelection = view.editor.on('selection', s => callbacks.current.onSelectionChange?.(s));
     const offClick = view.editor.on('nodeclick', ({ node, x, y }) => callbacks.current.onNodeClick?.(node, { x, y }));

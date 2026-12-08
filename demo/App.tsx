@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   FlowChart, NodeGraph, randomGraphData, graphToText, graphToMermaid, graphToDot, DEFAULT_FORCES,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
-  type NodeData, type NodeId, type Selection, type ContextMenuInfo, type LinkStyle,
+  type NodeData, type NodeId, type Selection, type ContextMenuInfo, type LinkStyle, type CommitKind,
 } from '../src';
 import { TABS, tabLabel, type Mode } from './tabs';
 import { DEFAULT_COUNT, newMindMap } from './examples';
@@ -96,9 +96,12 @@ export function App() {
   const shared = {
     data,
     linkStyle,
-    onChange: (d: GraphData) => {
-      setEdits(n => n + 1);
-      setIssues(null);
+    onChange: (d: GraphData, { kind }: { kind: CommitKind }) => {
+      // Moving nodes keeps the edit count and the validation results; the data preview follows every change
+      if (kind === 'edit') {
+        setEdits(n => n + 1);
+        setIssues(null);
+      }
       setJson(j => (j === null ? j : render(format, d)));
     },
     onSelectionChange: (s: Selection) => {

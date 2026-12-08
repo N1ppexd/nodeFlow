@@ -15,10 +15,10 @@ export class FlowEditor extends Editor {
   override readonly supportsWeights = false;
   /** Dragged nodes snap to this grid size in world units; 0 turns snapping off. */
   grid = 10;
-  /** Nodes highlighted by the last `validate()`; cleared by the next edit. */
+  /** Nodes highlighted by the last `validate()`; cleared by the next edit (not by moving nodes or links). */
   flagged = new Set<NodeId>();
 
-  /** Active run, or null. Any edit or reload ends it. */
+  /** Active run, or null. Any edit or reload ends it; moving nodes or links doesn't. */
   runner: FlowRunner | null = null;
   private runListeners = new Set<(state: RunState) => void>();
   private readonly router: FlowRouter;
@@ -51,7 +51,7 @@ export class FlowEditor extends Editor {
   /** Arranges all nodes in layers following link direction (source -> target). */
   autoLayout(direction: FlowDirection = 'TB'): void {
     this.arrange(direction);
-    this.emitChange();
+    this.commit('layout');
   }
 
   private arrange(direction: FlowDirection): void {
@@ -111,11 +111,10 @@ export class FlowEditor extends Editor {
     return state;
   }
 
-  protected override emitChange(): void {
-    // Validation and run highlights describe the previous graph state.
+  protected override afterEdit(): void {
+    // Validation and run highlights describe the previous graph structure.
     this.flagged.clear();
     this.runStop();
-    super.emitChange();
   }
 
   /** Automatic links follow orthogonal routes around nodes; manually adjusted links keep their bends. */
@@ -123,13 +122,15 @@ export class FlowEditor extends Editor {
     return this.router.points(l);
   }
 
-  override dragStart(node: GraphNode): void {
+  override dragStart(node: GraphNode, alone = false): void {
+    super.dragStart(node, alone);
     // Reconnect from the drag-start route, not from bends produced by earlier pointer moves.
     this.router.beginNodeDrag(node);
   }
 
-  override dragEnd(): void {
+  override dragEnd(node?: GraphNode): void {
     this.router.endNodeDrag();
+    super.dragEnd(node);
   }
 
   override dragTo(node: GraphNode, x: number, y: number): void {
@@ -137,7 +138,7 @@ export class FlowEditor extends Editor {
     const nx = g ? Math.round(x / g) * g : x, ny = g ? Math.round(y / g) * g : y;
     if (node.x === nx && node.y === ny) return;
     super.dragTo(node, nx, ny);
-    if (this.router.moveNode(node)) this.emitChange();
+    this.router.moveNode(node);
   }
 
   /** Screen-space hit test for the selected link's attachment handles. */
@@ -167,11 +168,11 @@ export class FlowEditor extends Editor {
     this.router.moveLinkDrag(x, y);
   }
 
-  /** Finishes a link drag and emits updates only if its route changed. */
+  /** Finishes a link drag and commits a layout change only if its route changed. */
   override linkDragEnd(): void {
     if (this.router.endLinkDrag()) {
-      this.emit('selection', this.getSelection());
-      this.emitChange();
+      this.emitSelection();
+      this.commit('layout');
     }
   }
 
@@ -180,8 +181,8 @@ export class FlowEditor extends Editor {
     const link = this.selectedEdge;
     if (this.readOnly || !link) return;
     if (!this.router.reset(link)) return;
-    this.emit('selection', this.getSelection());
-    this.emitChange();
+    this.emitSelection();
+    this.commit('layout');
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {
