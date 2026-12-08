@@ -103,8 +103,14 @@ export function graphToText(data: GraphData): string {
   return lines.join('\n');
 }
 
-/** Accepts JSON (starts with "{") or the text format. */
+/**
+ * Accepts JSON (starts with "{") or the text format. JSON must have `nodes` and `links` arrays;
+ * throws on invalid JSON or when they are missing.
+ */
 export function parseDefinition(text: string): GraphData {
   const t = text.trim();
-  return t.startsWith('{') ? (JSON.parse(t) as GraphData) : parseText(t);
+  if (!t.startsWith('{')) return parseText(t);
+  const data = JSON.parse(t) as Partial<GraphData>;
+  if (!Array.isArray(data.nodes) || !Array.isArray(data.links)) throw new Error('JSON must have "nodes" and "links" arrays');
+  return data as GraphData;
 }

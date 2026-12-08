@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { GRAPH_FORMAT_PROMPT, graphToDot, graphToMermaid, parseDot, parseMermaid, randomGraphData, type GraphData, type GraphHandle } from '../../src';
+import { GRAPH_FORMAT_PROMPT, randomGraphData, type GraphData, type GraphHandle } from '../../src';
 import { DEFAULT_COUNT, MINDMAP_EXAMPLE, NPC_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
 import { GRAPH_EXAMPLES } from '../graph_examples';
 import type { Mode } from '../tabs';
+import { DEFINITION_FORMATS, canImport, exportGraph, importGraph, type DefinitionFormat } from '../formats';
 import type { DataPreview } from './JsonPanel';
 import { Section, Switch } from './ui';
 
@@ -68,7 +69,7 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
   render: () => DataPreview;
 }) {
   const [definition, setDefinition] = useState('');
-  const [definitionFormat, setDefinitionFormat] = useState<'text' | 'mermaid' | 'dot'>('text');
+  const [definitionFormat, setDefinitionFormat] = useState<DefinitionFormat>('text');
   const [copyStatus, setCopyStatus] = useState<{ mode: Mode; message: string; error: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const editorDialog = useRef<HTMLDialogElement>(null);
@@ -95,22 +96,21 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
   const applyDefinition = () => attempt(() => {
     const handle = api();
     if (!handle) return;
-    if (definitionFormat === 'text') handle.loadText(definition);
-    else if (mode === 'flowchart') handle.load(definitionFormat === 'mermaid' ? parseMermaid(definition) : parseDot(definition));
+    if (canImport(definitionFormat, mode === 'flowchart')) importGraph(handle, definitionFormat, definition);
   }, 'Could not parse');
 
   const currentDefinition = () => attempt(() => {
     const handle = api();
     if (!handle) return;
-    setDefinition(definitionFormat === 'text' ? handle.toText()
-      : definitionFormat === 'mermaid' ? graphToMermaid(handle.getData()) : graphToDot(handle.getData()));
+    setDefinition(exportGraph(definitionFormat, handle.getData()));
   }, 'Could not export');
 
   const formatSelector = (label: string) => (
     <select className="field" aria-label={label} value={definitionFormat}
       onChange={e => {
         const value = e.target.value;
-        if (value === 'text' || value === 'mermaid' || value === 'dot') setDefinitionFormat(value);
+        const format = DEFINITION_FORMATS.find(f => f === value);
+        if (format) setDefinitionFormat(format);
       }}>
       <option value="text">Text / JSON</option>
       <option value="mermaid">Mermaid</option>
@@ -120,7 +120,7 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
   const placeholder = definitionFormat === 'mermaid' ? 'flowchart TB\nA([Start]) --> B{Ready?}\nB -->|Yes| C([Done])'
     : definitionFormat === 'dot' ? 'digraph {\n  A [label="Start", shape=oval];\n  A -> B [label="Next"];\n}'
     : 'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nA @ 0,0   (fixed position)';
-  const importDisabled = mode !== 'flowchart' && definitionFormat !== 'text';
+  const importDisabled = !canImport(definitionFormat, mode === 'flowchart');
 
   return (
     <Section title="Data">
