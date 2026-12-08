@@ -1,5 +1,6 @@
 import type { GraphNode } from '../core/types';
 import type { NodeShape } from '../canvas/editor';
+import { measureText } from '../core/text';
 import { wrapText } from '../core/wrap';
 
 /** Silhouette of a node: a circle (sized by link count), a box, or a box with rounded corners. Boxes grow to fit the title, wrapping long titles onto several lines. */
@@ -32,21 +33,8 @@ const ROUNDED_RADIUS = 12;
 /** Circle radius (grows with the number of links), times `scale`. */
 export const nodeRadius = (n: GraphNode, scale = 1): number => (5 + Math.sqrt(n.deg) * 2.5) * scale;
 
-let measurer: CanvasRenderingContext2D | null = null;
-const widthCache = new Map<string, number>();
-
 /** Width of a title in world units at the label font size. */
-export function textWidth(label: string): number {
-  let w = widthCache.get(label);
-  if (w === undefined) {
-    measurer ??= document.createElement('canvas').getContext('2d')!;
-    measurer.font = `${LABEL_FONT_SIZE}px system-ui`;
-    w = measurer.measureText(label).width;
-    if (widthCache.size > 2000) widthCache.clear();
-    widthCache.set(label, w);
-  }
-  return w;
-}
+export const textWidth = (label: string): number => measureText(label, LABEL_FONT_SIZE);
 
 const linesCache = new Map<string, string[]>();
 
@@ -119,13 +107,11 @@ export function shapeFor(kind: NodeShapeKind, radiusScale = 1, maxWidth = DEFAUL
   return s;
 }
 
-/** Traces the node's silhouette (grown by `pad`) as the current path. */
-export function traceNode(ctx: CanvasRenderingContext2D, n: GraphNode, look: NodeLook, pad = 0): void {
-  if (look.shape === 'circle') {
-    ctx.arc(n.x, n.y, nodeRadius(n, look.radiusScale) + pad, 0, 7);
-    return;
-  }
+/** The node's silhouette, grown by `pad`, as scene geometry. */
+export function nodeOutline(n: GraphNode, look: NodeLook, pad = 0):
+  { type: 'circle'; x: number; y: number; r: number } | { type: 'rect'; x: number; y: number; w: number; h: number; radius: number } {
+  if (look.shape === 'circle') return { type: 'circle', x: n.x, y: n.y, r: nodeRadius(n, look.radiusScale) + pad };
   const { w, h } = shapeFor(look.shape, look.radiusScale, look.maxWidth).size(n);
   const r = look.shape === 'rounded' ? Math.min(h / 2, ROUNDED_RADIUS) : 0;
-  ctx.roundRect(n.x - w / 2 - pad, n.y - h / 2 - pad, w + pad * 2, h + pad * 2, r + pad);
+  return { type: 'rect', x: n.x - w / 2 - pad, y: n.y - h / 2 - pad, w: w + pad * 2, h: h + pad * 2, radius: r + pad };
 }

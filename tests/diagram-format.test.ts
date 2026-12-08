@@ -2,10 +2,9 @@ import { graphToDot, parseDot } from '../src/core/dot';
 import { graphToMermaid, parseMermaid } from '../src/core/mermaid';
 import { FlowEditor } from '../src/flowchart/editor';
 import type { GraphData } from '../src/core/types';
+import { setTextMeasurer } from '../src/core/text';
 
-Object.defineProperty(globalThis, 'document', {
-  value: { createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 30 }) }) }) },
-});
+setTextMeasurer(() => 30);
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);

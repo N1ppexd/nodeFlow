@@ -1,8 +1,10 @@
 import type { NodeShape } from '../canvas/editor';
 import type { GraphNode } from '../core/types';
+import { measureText } from '../core/text';
 import { wrapText } from '../core/wrap';
 
-export const FLOW_FONT = '13px system-ui, sans-serif';
+/** Title font size in px. */
+export const FLOW_FONT_SIZE = 13;
 
 export type FlowShape = 'process' | 'terminator' | 'decision' | 'io';
 
@@ -26,20 +28,7 @@ export const DEFAULT_MAX_WIDTH = 200;
 export const flowCornerRadius = (h: number, shape: FlowShape): number =>
   shape === 'terminator' ? Math.min(h / 2, TERMINATOR_MAX_RADIUS) : 6;
 
-let measurer: CanvasRenderingContext2D | null = null;
-const widthCache = new Map<string, number>();
-
-function textWidth(label: string): number {
-  let w = widthCache.get(label);
-  if (w === undefined) {
-    measurer ??= document.createElement('canvas').getContext('2d')!;
-    measurer.font = FLOW_FONT;
-    w = measurer.measureText(label).width;
-    if (widthCache.size > 2000) widthCache.clear();
-    widthCache.set(label, w);
-  }
-  return w;
-}
+const textWidth = (label: string): number => measureText(label, FLOW_FONT_SIZE);
 
 export const shapeOf = (n: GraphNode): FlowShape => FLOW_KINDS[n.kind ?? '']?.shape ?? 'process';
 

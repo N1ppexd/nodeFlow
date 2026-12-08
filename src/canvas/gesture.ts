@@ -55,8 +55,11 @@ interface Point { x: number; y: number }
 
 /** Distance in view pixels a pointer may travel and still count as a tap. */
 const SLOP: Record<PointerType, number> = { mouse: 4, touch: 10 };
-/** Hit radius in view pixels for a selected link's endpoint handles. */
-const HANDLE_RADIUS: Record<PointerType, number> = { mouse: 9, touch: 18 };
+/**
+ * A selected link's endpoint handles, in view pixels: drawn small, grabbed from further away (fingers need more room).
+ * The scene draws `radius`; gestures hit-test `hit`.
+ */
+export const HANDLE = { radius: 5, hit: { mouse: 9, touch: 18 } satisfies Record<PointerType, number> };
 const LONG_PRESS_MS = 500;
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_DISTANCE = 20;
@@ -224,7 +227,7 @@ export class Gesture {
     const press: Press = { id: p.id, type: p.type, start: { x: p.x, y: p.y }, time: p.time, last: { x: p.x, y: p.y }, moved: false };
     this.pointer = w;
 
-    if (tool === 'move' && !readOnly && h.selectedEdge() && h.linkHandleDragStart(w.x, w.y, HANDLE_RADIUS[p.type] / v.k)) {
+    if (tool === 'move' && !readOnly && h.selectedEdge() && h.linkHandleDragStart(w.x, w.y, HANDLE.hit[p.type] / v.k)) {
       this.active = { ...press, kind: 'handle' };
       return;
     }

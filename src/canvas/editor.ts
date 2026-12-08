@@ -2,6 +2,7 @@ import { Graph, linkToData, nodeToData, validWeight } from '../core/graph';
 import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
 import { Viewport } from '../core/viewport';
 import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture';
+import { buildScene, type DrawCommand, type Scene } from './scene';
 
 export type { Cursor, GestureOverrides, PointerInput, PointerType, Tool } from './gesture';
 
@@ -441,6 +442,30 @@ export abstract class Editor {
       default: return false;
     }
   }
+
+  // ---- Drawing: the editor describes each frame as a scene; a painter draws it ----
+
+  /** Everything to draw for the current state, in world coordinates (see `paintScene`). Built fresh on every call. */
+  scene(): Scene {
+    return buildScene(this, {
+      screenSized: this.screenSizedScene,
+      linkText: l => this.sceneLinkText(l),
+      afterLink: (out, l, i) => this.sceneAfterLink(out, l, i),
+      nodes: (out, focus, near) => this.sceneNodes(out, focus, near),
+      overlay: out => this.sceneOverlay(out),
+    });
+  }
+
+  /** Link text and arrowheads keep their size on screen (true) or scale with the zoom (false). */
+  protected readonly screenSizedScene: boolean = true;
+  /** Text drawn at the middle of a link: the weight by default. */
+  protected sceneLinkText(l: GraphLink): string { return l.weight === undefined ? '' : String(l.weight); }
+  /** Drawn right after each link. */
+  protected sceneAfterLink(_out: DrawCommand[], _l: GraphLink, _index: number): void {}
+  /** The nodes; `focus` is the hovered or selected node and `near` its neighbours (others are dimmed). */
+  protected abstract sceneNodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void;
+  /** Drawn on top of everything else. */
+  protected sceneOverlay(_out: DrawCommand[]): void {}
 
   // ---- Picking ----
 
