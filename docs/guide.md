@@ -53,7 +53,7 @@ import { mountNodeGraph, parseText } from 'nodeflow/graph';
 const canvas = document.querySelector('canvas')!;   // give it a sized container
 const { editor, destroy } = mountNodeGraph(canvas);
 editor.loadGraph(parseText('A - B\nB - C\nA - C'));
-editor.on('change', () => console.log(editor.graph.toData()));
+editor.on('change', ({ data, kind }) => console.log(kind, data));   // kind: 'edit' | 'layout'
 // destroy() when you are done
 ```
 

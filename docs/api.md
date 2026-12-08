@@ -35,7 +35,7 @@ Props shared by both components:
 - `directed`: New links created in the editor get arrows. Default: `false` for `NodeGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data.
 - `linkStyle`: `{ color?, width?, dashed? }`: link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours.
 - `readOnly`: Disables add/remove/rename and link-route editing; dragging nodes still works.
-- `onChange`: Called after an edit with the full `GraphData`.
+- `onChange(data, { kind })`: Called once per action that changed the graph, with the full `GraphData`. `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
 - `onSelectionChange`: `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all).
 - `onContextMenu`: `{ node, link, x, y, world }` on right-click. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`.
 - `onNodeClick`: `(node, { x, y })` when a node is clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. Opt-in: nothing is shown unless you handle it (the demo shows a data popup this way).
@@ -88,7 +88,7 @@ const switchTo = (next) => {
 
 When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange the graph itself (a flowchart arranges any graph that has unpositioned nodes). See [`demo/App.tsx`](../demo/App.tsx).
 
-Without React: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`.
+Without React: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`; the `change` payload is `{ data, kind }` (see `onChange`).
 
 To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link nodeflow` there (or `npm i ../path/to/this/repo`).
 
@@ -102,7 +102,7 @@ To use it from another local project before publishing: `npm run build`, then `n
 - **Auto-layout**: `autoLayout('TB' | 'LR')` arranges nodes in layers following link direction (cycles are tolerated). Also exported as `layeredLayout`.
 - **Validation**: `validate()` returns `FlowIssue[]` and outlines the offending nodes in red until the next edit. Checks: missing/extra start, missing end, unreachable nodes, dead ends, end nodes with outgoing links, decisions with fewer than two branches or unlabeled branches. Also available as the pure function `validateFlowchart(data)`.
 
-- **Run mode**: walks the chart node by node from the start node (kind `start`), highlighting the path. `runStart()`, `runStep(choice?)` and `runStop()` on the ref; `onRunChange(state)` reports each move. `state` is `{ status, node, choices, path }`, where `node` includes its `data`, so you can trigger your own logic per node. At a fork (`status: 'waiting'`) pass a branch's target id or label to `runStep`. Editing the chart ends the run. Also available without a canvas as `new FlowRunner(data)` with `start()`, `step(choice?)`, `reset()` and `state`.
+- **Run mode**: walks the chart node by node from the start node (kind `start`), highlighting the path. `runStart()`, `runStep(choice?)` and `runStop()` on the ref; `onRunChange(state)` reports each move. `state` is `{ status, node, choices, path }`, where `node` includes its `data`, so you can trigger your own logic per node. At a fork (`status: 'waiting'`) pass a branch's target id or label to `runStep`. Editing the chart ends the run; moving nodes, links or auto-layout doesn't. Validation highlights follow the same rule. Also available without a canvas as `new FlowRunner(data)` with `start()`, `step(choice?)`, `reset()` and `state`.
 
 ```tsx
 <FlowChart ref={ref} data={data} onRunChange={s => s.node && perform(s.node.data)} />

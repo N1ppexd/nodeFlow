@@ -54,24 +54,26 @@ export class ForceEditor extends Editor {
       if (!was) for (const n of this.graph.nodes) n.vx = n.vy = 0;
     }
     this.fitView();
-    this.emitChange();
+    this.commit('layout');
   }
 
   /** Marks a node as the tree root used by `arrange('tree')` (only one at a time); pass `null`, or the current root, to clear it. With `requireRoot` the root can only be moved, never cleared. */
   setRoot(id: NodeId | null): void {
     const target = id === null ? undefined : this.graph.nodes.find(n => n.id === id);
     if (this.requireRoot && (!target || target.kind === ROOT_KIND)) return;
-    for (const n of this.graph.nodes) {
-      if (n.kind === ROOT_KIND && n.id !== id) this.updateNode(n.id, { kind: null });
-    }
-    if (target) this.updateNode(target.id, { kind: target.kind === ROOT_KIND ? null : ROOT_KIND });
+    this.batch(() => {
+      for (const n of this.graph.nodes) {
+        if (n.kind === ROOT_KIND && n.id !== id) this.updateNode(n.id, { kind: null });
+      }
+      if (target) this.updateNode(target.id, { kind: target.kind === ROOT_KIND ? null : ROOT_KIND });
+    });
   }
 
   /** Keeps a root in the graph at all times: when it is deleted another node is promoted, and an empty graph gets a new root node. */
   setRequireRoot(on: boolean): void {
     if (this.requireRoot === on) return;
     this.requireRoot = on;
-    if (on && this.ensureRoot()) this.emitChange();
+    if (on && this.ensureRoot()) this.commit('edit');
   }
 
   private requireRoot = false;
@@ -92,14 +94,13 @@ export class ForceEditor extends Editor {
     if (this.requireRoot) this.ensureRoot();
   }
 
-  protected override emitChange(): void {
+  protected override afterEdit(): void {
     if (this.requireRoot) this.ensureRoot();
-    super.emitChange();
   }
 
   togglePin(node: GraphNode): void {
     node.pinned = !node.pinned;
-    this.emitChange();
+    this.commit('layout');
   }
 
   protected override relayout(strength: number): void {
@@ -112,6 +113,7 @@ export class ForceEditor extends Editor {
   private carried: GraphNode[] = [];
 
   override dragStart(node: GraphNode, alone = false): void {
+    super.dragStart(node, alone);
     this.carried = this.dragSubtree && !alone ? treeDescendants(this.graph, node).filter(n => !n.pinned) : [];
     this.sim.reheat(.3);
   }
@@ -122,8 +124,9 @@ export class ForceEditor extends Editor {
     for (const n of this.carried) { n.x += dx; n.y += dy; }
   }
 
-  override dragEnd(): void {
+  override dragEnd(node?: GraphNode): void {
     this.carried = [];
+    super.dragEnd(node);
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {
