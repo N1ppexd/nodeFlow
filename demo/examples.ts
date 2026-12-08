@@ -1,8 +1,8 @@
-import type { GraphData } from '../src';
+import { ROOT_KIND, type GraphData } from '../src';
 
 export const DEFAULT_COUNT = 5;
 
-export const newMindMap = (): GraphData => ({ nodes: [{ id: 'root', label: 'Central idea', kind: 'root' }], links: [] });
+export const newMindMap = (): GraphData => ({ nodes: [{ id: 'root', label: 'Central idea', kind: ROOT_KIND }], links: [] });
 
 export const MINDMAP_EXAMPLE = `Trip :: root
 Trip - Flights

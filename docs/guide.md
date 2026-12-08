@@ -87,13 +87,15 @@ Shift+drag node to node adds an edge; click an edge or node (canvas focused) and
 F2 renames; W sets the weight of the selected link (or node); D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
 In `NodeGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
 
+Touch screens: drag to move nodes or pan, pinch with two fingers to zoom, double tap where you would double-click, long press where you would right-click. There are no modifier keys, so set the `tool` prop (`'link'` to draw links, `'select'` to box-select and toggle nodes) from your own toolbar.
+
 ## Structure
 
 ```
 src/
   index.ts              everything; common.ts is the API shared by both flavours
   core/                 no DOM: types, graph model, text format, viewport
-  canvas/               shared editor base class, renderer base class, mouse/keyboard, mount helper
+  canvas/               shared editor base class, gesture recognition, renderer base class, browser input adapter, mount helper
   graph/                physics simulation, circle nodes, ForceEditor, NodeGraph (React)
   flowchart/            layered layout, box/diamond shapes, validation, FlowEditor, FlowChart (React)
   react/shared.tsx      hook and handle shared by the React components

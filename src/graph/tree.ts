@@ -41,6 +41,20 @@ function spanningForest(graph: Graph): { roots: GraphNode[]; children: Map<Graph
   return { roots, children };
 }
 
+/** Root children up to which `arrange('auto')` draws a tree; more children are spread radially. */
+const AUTO_TREE_MAX_CHILDREN = 2;
+
+/**
+ * The layout `arrange('auto')` uses: 'force' without a `root` node, 'tree' when the root has at most two children
+ * in the spanning forest (a directed link into the root doesn't make a child), otherwise 'radial'.
+ */
+export function autoLayout(graph: Graph): 'force' | 'tree' | 'radial' {
+  const { roots, children } = spanningForest(graph);
+  const root = roots.find(n => n.kind === ROOT_KIND);
+  if (!root) return 'force';
+  return children.get(root)!.length <= AUTO_TREE_MAX_CHILDREN ? 'tree' : 'radial';
+}
+
 /** Everything below `node` in the tree that `treeLayout` would draw (not including `node`). */
 export function treeDescendants(graph: Graph, node: GraphNode): GraphNode[] {
   const { children } = spanningForest(graph);

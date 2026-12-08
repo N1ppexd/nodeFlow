@@ -34,10 +34,11 @@ Props shared by both components:
 - `data`: Graph to show. Reloads (layout restarts) when the object identity changes. Passing back the graph from `onChange` does not reset the layout.
 - `directed`: New links created in the editor get arrows. Default: `false` for `NodeGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data.
 - `linkStyle`: `{ color?, width?, dashed? }`: link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours.
-- `readOnly`: Disables add/remove/rename and link-route editing; dragging nodes still works.
+- `readOnly`: Disables add/remove/rename, link drawing and link-route editing; dragging nodes still works.
+- `tool`: `'move'` (default), `'link'` or `'select'`: what dragging does, for touch screens that have no modifier keys. `'link'` draws a link from the pressed node to the one released on; `'select'` box-selects on empty space and toggles tapped nodes (dragging a node still moves it). Shift (link), Ctrl/Cmd (select) and Alt (move one node) override it per gesture.
 - `onChange(data, { kind })`: Called once per action that changed the graph, with the full `GraphData`. `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
 - `onSelectionChange`: `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all).
-- `onContextMenu`: `{ node, link, x, y, world }` on right-click. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`.
+- `onContextMenu`: `{ node, link, x, y, world }` on right-click or a touch long press. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`.
 - `onNodeClick`: `(node, { x, y })` when a node is clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. Opt-in: nothing is shown unless you handle it (the demo shows a data popup this way).
 
 Extra `NodeGraph` props:
@@ -57,7 +58,7 @@ Extra `NodeGraph` props:
 
 Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
 
-`NodeGraph` adds: `arrange('force' | 'circle' | 'tree' | 'radial')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. `'radial'` puts the root in the middle, spreads its children evenly around it and fans deeper nodes out inside their parent's sector, away from the root.
+`NodeGraph` adds: `arrange('force' | 'circle' | 'tree' | 'radial' | 'auto')`, a one-off layout that works with physics off and fits the view afterwards, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. `'radial'` puts the root in the middle, spreads its children evenly around it and fans deeper nodes out inside their parent's sector, away from the root. `'auto'` picks from the graph: `'tree'` when the root has at most two children, `'radial'` when it has more and `'force'` when there is no root; children are counted as the tree layout sees them, so a directed link into the root doesn't count. Handy after `loadText` for mind maps.
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `resetSelectedRoute()`, `validate()`, `clearIssues()`.
 
@@ -72,7 +73,7 @@ const diagram = graphToMermaid(ref.current!.getData());
 ref.current!.load(parseMermaid(diagram));
 ```
 
-See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text.
+See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text; JSON must have `nodes` and `links` arrays, otherwise it throws.
 
 ### Using both in one app
 
@@ -89,6 +90,19 @@ const switchTo = (next) => {
 When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange the graph itself (a flowchart arranges any graph that has unpositioned nodes). See [`demo/App.tsx`](../demo/App.tsx).
 
 Without React: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`; the `change` payload is `{ data, kind }` (see `onChange`).
+
+**Input from other platforms.** The editor recognises gestures itself from raw pointer events, so another input source (a test, a native touch layer) only forwards them:
+
+```ts
+editor.pointerDown({ id, x, y, type: 'touch', time }, { link, select, alone }); // overrides optional
+editor.pointerMove({ id, x, y, type: 'touch', time });
+editor.pointerUp({ id, x, y, type: 'touch', time });
+editor.pointerCancel(id);   // or pointerCancel() to end everything
+editor.tick(now);           // every frame: fires long presses
+editor.setTool('link');     // same as the tool prop
+```
+
+`x`/`y` are view pixels from the canvas' top-left corner, `time` is in ms on one steady clock. Taps move less than 4px (mouse) or 10px (touch); double taps fall within 300ms and 20px; a touch held 500ms opens the context menu; two fingers pinch-zoom and pan. `editor.cursor` reports the cursor to show.
 
 To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link nodeflow` there (or `npm i ../path/to/this/repo`).
 

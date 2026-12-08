@@ -122,18 +122,18 @@ export class FlowEditor extends Editor {
     return this.router.points(l);
   }
 
-  override dragStart(node: GraphNode, alone = false): void {
+  protected override dragStart(node: GraphNode, alone = false): void {
     super.dragStart(node, alone);
     // Reconnect from the drag-start route, not from bends produced by earlier pointer moves.
     this.router.beginNodeDrag(node);
   }
 
-  override dragEnd(node?: GraphNode): void {
+  protected override dragEnd(node: GraphNode): void {
     this.router.endNodeDrag();
     super.dragEnd(node);
   }
 
-  override dragTo(node: GraphNode, x: number, y: number): void {
+  protected override dragTo(node: GraphNode, x: number, y: number): void {
     const g = this.grid;
     const nx = g ? Math.round(x / g) * g : x, ny = g ? Math.round(y / g) * g : y;
     if (node.x === nx && node.y === ny) return;
@@ -141,15 +141,13 @@ export class FlowEditor extends Editor {
     this.router.moveNode(node);
   }
 
-  /** Screen-space hit test for the selected link's attachment handles. */
-  override linkHandleDragStart(sx: number, sy: number): boolean {
+  /** Hit test for the selected link's attachment handles. */
+  protected override linkHandleDragStart(x: number, y: number, tolerance: number): boolean {
     const link = this.selectedEdge;
-    if (this.readOnly || !link) return false;
+    if (!link) return false;
     for (const source of [true, false]) {
-      const node = source ? link.s : link.t;
       const handle = this.router.endpointHandle(link, source);
-      const screen = { x: handle.x * this.viewport.k + this.viewport.x, y: handle.y * this.viewport.k + this.viewport.y };
-      if (Math.hypot(sx - screen.x, sy - screen.y) <= 9) {
+      if (Math.hypot(x - handle.x, y - handle.y) <= tolerance) {
         this.router.beginEndpointDrag(link, source);
         return true;
       }
@@ -158,18 +156,17 @@ export class FlowEditor extends Editor {
   }
 
   /** Begins moving the nearest eligible orthogonal segment of a link. */
-  override linkDragStart(link: GraphLink, x: number, y: number): boolean {
-    if (this.readOnly) return false;
+  protected override linkDragStart(link: GraphLink, x: number, y: number): boolean {
     return this.router.beginSegmentDrag(link, x, y);
   }
 
   /** Moves the active segment perpendicularly and stores the resulting bends as waypoints. */
-  override linkDragTo(x: number, y: number): void {
+  protected override linkDragTo(x: number, y: number): void {
     this.router.moveLinkDrag(x, y);
   }
 
   /** Finishes a link drag and commits a layout change only if its route changed. */
-  override linkDragEnd(): void {
+  protected override linkDragEnd(): void {
     if (this.router.endLinkDrag()) {
       this.emitSelection();
       this.commit('layout');
@@ -190,22 +187,19 @@ export class FlowEditor extends Editor {
     this.renameSelected();
   }
 
-  override doubleClick(sx: number, sy: number): void {
-
+  protected override doubleClick(sx: number, sy: number): void {
     if (this.readOnly) return;
-
-    const edge : GraphLink | null = this.pickNode(sx, sy) ? null : this.pickEdge(sx, sy);
-
+    const edge = this.pickNode(sx, sy) ? null : this.pickEdge(sx, sy);
     if (edge) {
       this.select(null, edge);
       this.labelSelectedEdge();
     } else super.doubleClick(sx, sy);
   }
 
-  override keyDown(key: string): boolean {
+  override keyDown(key: string, mods: { ctrl?: boolean } = {}): boolean {
     if (key === 'u' || key === 'U') { this.resetSelectedRoute(); return true; }
     if (key === 'k' || key === 'K') { this.cycleKind(); return true; }
     if (key === 'l' || key === 'L') { this.labelSelectedEdge(); return true; }
-    return super.keyDown(key);
+    return super.keyDown(key, mods);
   }
 }

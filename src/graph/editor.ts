@@ -2,9 +2,10 @@ import { Editor } from '../canvas/editor';
 import type { GraphData, GraphNode, NodeId } from '../core/types';
 import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape';
 import { Simulation, type Forces } from './simulation';
-import { radialLayout, treeDescendants, treeLayout, ROOT_KIND } from './tree';
+import { autoLayout, radialLayout, treeDescendants, treeLayout, ROOT_KIND } from './tree';
 
-export type ArrangeLayout = 'force' | 'circle' | 'tree' | 'radial';
+/** 'auto' picks 'tree', 'radial' or 'force' from the graph's shape (see `arrange`). */
+export type ArrangeLayout = 'force' | 'circle' | 'tree' | 'radial' | 'auto';
 
 /** Editor for physics-laid-out graphs: nodes repel, links pull, and layout settles by itself. */
 export class ForceEditor extends Editor {
@@ -32,8 +33,13 @@ export class ForceEditor extends Editor {
     else for (const n of this.graph.nodes) n.vx = n.vy = 0;
   }
 
-  /** Arranges nodes once, even while physics is off: 'force' settles the simulation, 'circle' spreads them on a ring, 'tree' and 'radial' lay out the tree from the root. Pinned nodes stay put. */
-  arrange(layout: ArrangeLayout = 'force'): void {
+  /**
+   * Arranges nodes once, even while physics is off: 'force' settles the simulation, 'circle' spreads them on a ring,
+   * 'tree' and 'radial' lay out the tree from the root. 'auto' uses 'tree' when the root has at most two children,
+   * 'radial' when it has more and 'force' when there is no root. Pinned nodes stay put; the view is fitted afterwards.
+   */
+  arrange(requested: ArrangeLayout = 'force'): void {
+    const layout = requested === 'auto' ? autoLayout(this.graph) : requested;
     const nodes = this.graph.nodes.filter(n => !n.pinned);
     if (layout === 'tree') {
       treeLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
@@ -112,19 +118,19 @@ export class ForceEditor extends Editor {
 
   private carried: GraphNode[] = [];
 
-  override dragStart(node: GraphNode, alone = false): void {
+  protected override dragStart(node: GraphNode, alone = false): void {
     super.dragStart(node, alone);
     this.carried = this.dragSubtree && !alone ? treeDescendants(this.graph, node).filter(n => !n.pinned) : [];
     this.sim.reheat(.3);
   }
 
-  override dragTo(node: GraphNode, x: number, y: number): void {
+  protected override dragTo(node: GraphNode, x: number, y: number): void {
     const dx = x - node.x, dy = y - node.y;
     super.dragTo(node, x, y);
     for (const n of this.carried) { n.x += dx; n.y += dy; }
   }
 
-  override dragEnd(node?: GraphNode): void {
+  protected override dragEnd(node: GraphNode): void {
     this.carried = [];
     super.dragEnd(node);
   }

@@ -17,3 +17,13 @@ _Avoid_: mutation, modification
 **Layout change**:
 A commit that only changes where things are drawn: node positions, link routes (waypoints) or pins.
 _Avoid_: move, relayout
+
+### Input
+
+**Gesture**:
+One recognised interaction from the first pointer touching down until it ends: a tap, double tap, long press, drag or pinch.
+_Avoid_: click handler, mouse action
+
+**Tool**:
+The gesture mode the host has chosen, which decides what dragging does: move (nodes and the view), link (draw links between nodes) or select (box-select and toggle nodes).
+_Avoid_: mode (taken by the demo's tabs), modifier

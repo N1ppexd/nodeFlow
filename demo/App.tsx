@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  FlowChart, NodeGraph, randomGraphData, graphToText, graphToMermaid, graphToDot, DEFAULT_FORCES,
+  FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
   type NodeData, type NodeId, type Selection, type ContextMenuInfo, type LinkStyle, type CommitKind,
 } from '../src';
@@ -11,7 +11,8 @@ import { useNodeAppearance } from './nodeAppearance';
 import { TopBar } from './components/TopBar';
 import { ContextMenu } from './components/ContextMenu';
 import { NodePopup } from './components/NodePopup';
-import { JsonPanel, type DataFormat, type DataPreview } from './components/JsonPanel';
+import { JsonPanel, type DataPreview } from './components/JsonPanel';
+import { exportGraph, type DataFormat } from './formats';
 import { RunPanel } from './components/RunPanel';
 import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
 import { SelectedPanel } from './components/SelectedPanel';
@@ -66,14 +67,12 @@ export function App() {
 
   const data = { force: forceData, flowchart: flowData, mindmap: mindData }[mode];
   const setData = { force: setForceData, flowchart: setFlowData, mindmap: setMindData }[mode];
-  const stringify = (d?: GraphData) => JSON.stringify(d ?? api()?.getData(), null, 2);
+  const stringify = () => exportGraph('json', api()?.getData() ?? { nodes: [], links: [] });
   const render = (f: DataFormat = format, d?: GraphData): DataPreview => {
     try {
       const graph = d ?? api()?.getData();
       if (!graph) return { error: 'Could not display data: graph is not ready.' };
-      return { text: f === 'text' ? graphToText(graph)
-        : f === 'json' ? stringify(graph)
-        : f === 'mermaid' ? graphToMermaid(graph) : graphToDot(graph) };
+      return { text: exportGraph(f, graph) };
     } catch (error) {
       return { error: `Could not display ${f}: ${error instanceof Error ? error.message : String(error)}` };
     }

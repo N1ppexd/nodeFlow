@@ -1,4 +1,5 @@
-export type DataFormat = 'text' | 'json' | 'mermaid' | 'dot';
+import { DATA_FORMATS, type DataFormat } from '../formats';
+
 export type DataPreview = { text: string; error?: never } | { text?: never; error: string };
 
 export function JsonPanel({ data, format, onFormat, onRefresh, onClose }: {
@@ -17,7 +18,7 @@ export function JsonPanel({ data, format, onFormat, onRefresh, onClose }: {
       <div className="json-panel__head">
         <h2>Data</h2>
         <div className="segmented">
-          {(['text', 'json', 'mermaid', 'dot'] as const).map(f => (
+          {DATA_FORMATS.map(f => (
             <button key={f} className={f === format ? 'is-active' : ''} onClick={() => onFormat(f)}>{f}</button>
           ))}
         </div>
