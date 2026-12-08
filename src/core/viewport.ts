@@ -11,9 +11,17 @@ export class Viewport {
     return { x: (sx - this.x) / this.k, y: (sy - this.y) / this.k };
   }
 
+  toScreen(wx: number, wy: number): { x: number; y: number } {
+    return { x: wx * this.k + this.x, y: wy * this.k + this.y };
+  }
+
   zoomAt(sx: number, sy: number, factor: number): void {
-    const w = this.toWorld(sx, sy);
-    this.k = Math.min(5, Math.max(.1, this.k * factor));
+    this.place(this.toWorld(sx, sy), sx, sy, this.k * factor);
+  }
+
+  /** Zooms to `k` (clamped) with the world point `w` at screen position (sx, sy). */
+  place(w: { x: number; y: number }, sx: number, sy: number, k: number): void {
+    this.k = Math.min(5, Math.max(.1, k));
     this.x = sx - w.x * this.k;
     this.y = sy - w.y * this.k;
   }
