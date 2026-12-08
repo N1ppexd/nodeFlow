@@ -25,6 +25,19 @@ function record(editor: Editor) {
 
 const node = (editor: Editor, id: string) => editor.graph.nodes.find(n => n.id === id)!;
 
+/** Presses a mouse on a node, as the browser adapter would; `to` moves the pointer in world coordinates. */
+function grab(editor: Editor, id: string) {
+  const v = editor.viewport;
+  const input = (x: number, y: number) => ({ id: 1, ...v.toScreen(x, y), type: 'mouse' as const, time: 0 });
+  const start = node(editor, id);
+  let last = { x: start.x, y: start.y };
+  editor.pointerDown(input(last.x, last.y));
+  return {
+    to(x: number, y: number) { last = { x, y }; editor.pointerMove(input(x, y)); return this; },
+    up() { editor.pointerUp(input(last.x, last.y)); },
+  };
+}
+
 function flowchart(): FlowEditor {
   const editor = new FlowEditor();
   editor.loadGraph({
@@ -41,11 +54,10 @@ function flowchart(): FlowEditor {
 {
   const editor = flowchart();
   const r = record(editor);
-  const a = node(editor, 'a');
-  editor.dragStart(a);
-  for (let i = 1; i <= 10; i++) editor.dragTo(a, i * 10, i * 10);
+  const drag = grab(editor, 'a');
+  for (let i = 1; i <= 10; i++) drag.to(i * 10, i * 10);
   assert(r.log.changes.length === 0, `Drag emitted ${r.log.changes.length} changes before it ended`);
-  editor.dragEnd(a);
+  drag.up();
   assert(r.kinds() === 'layout', `Drag end emitted "${r.kinds()}", expected one layout change`);
   assert(r.log.changes[0].data.nodes.find(n => n.id === 'a')?.x === 100, 'Layout change did not carry the new position');
 }
@@ -54,10 +66,7 @@ function flowchart(): FlowEditor {
 {
   const editor = flowchart();
   const r = record(editor);
-  const a = node(editor, 'a');
-  editor.dragStart(a);
-  editor.dragTo(a, 0, 0);
-  editor.dragEnd(a);
+  grab(editor, 'a').to(0, 0).up();
   assert(r.log.changes.length === 0, 'A drag that did not move anything emitted a change');
 }
 
@@ -66,10 +75,7 @@ function flowchart(): FlowEditor {
   const editor = flowchart();
   editor.runStart();
   editor.flagged.add('a');
-  const a = node(editor, 'a');
-  editor.dragStart(a);
-  editor.dragTo(a, 50, 50);
-  editor.dragEnd(a);
+  grab(editor, 'a').to(50, 50).up();
   assert(editor.runner !== null, 'Dragging a node stopped the run');
   assert(editor.flagged.has('a'), 'Dragging a node cleared the validation flags');
 
@@ -100,10 +106,7 @@ function flowchart(): FlowEditor {
   const editor = flowchart();
   editor.readOnly = true;
   const r = record(editor);
-  const b = node(editor, 'b');
-  editor.dragStart(b);
-  editor.dragTo(b, 400, 400);
-  editor.dragEnd(b);
+  grab(editor, 'b').to(400, 400).up();
   assert(r.kinds() === 'layout', `Read-only drag emitted "${r.kinds()}", expected one layout change`);
 }
 
@@ -146,11 +149,7 @@ function nodeGraph(requireRoot = false): ForceEditor {
   const r = record(editor);
   editor.arrange('tree');
   editor.togglePin(node(editor, 'b'));
-  const c = node(editor, 'c');
-  editor.dragStart(c);
-  editor.dragTo(c, 200, 200);
-  editor.dragTo(c, 220, 220);
-  editor.dragEnd(c);
+  grab(editor, 'c').to(200, 200).to(220, 220).up();
   assert(r.kinds() === 'layout,layout,layout', `Arrange, pin and drag emitted "${r.kinds()}"`);
 }
 

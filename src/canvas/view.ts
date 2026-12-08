@@ -20,6 +20,7 @@ export function mountView<E extends Editor>(
 
   let raf = 0;
   const frame = () => {
+    editor.tick(performance.now());
     onFrame?.();
     renderer.draw(editor);
     raf = requestAnimationFrame(frame);

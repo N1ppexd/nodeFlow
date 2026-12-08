@@ -1,6 +1,9 @@
 import { Graph, linkToData, nodeToData, validWeight } from '../core/graph';
 import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
 import { Viewport } from '../core/viewport';
+import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture';
+
+export type { Cursor, GestureOverrides, PointerInput, PointerType, Tool } from './gesture';
 
 export interface Point { x: number; y: number }
 
@@ -69,14 +72,6 @@ export abstract class Editor {
   selectedEdge: GraphLink | null = null;
   /** Nodes selected together (two or more); empty when at most one node is selected. */
   group = new Set<GraphNode>();
-  /** Whether Ctrl/Cmd is held for the key being handled (set by the input layer). */
-  ctrlKey = false;
-  /** Selection rectangle being dragged, in world coordinates. */
-  marquee: { x0: number; y0: number; x1: number; y1: number } | null = null;
-  hover: GraphNode | null = null;
-  drag: GraphNode | null = null;
-  linking: GraphNode | null = null;
-  mouse = { x: 0, y: 0 };
   /** Whether nodes and links can carry weights. Flowcharts turn this off. */
   readonly supportsWeights: boolean = true;
   /** Disables editing (adding/removing/renaming); dragging nodes still works. */
@@ -87,6 +82,55 @@ export abstract class Editor {
   linkStyle: LinkStyle = {};
   /** Asks for a line of text; return null to cancel. Replace to use your own dialog. */
   promptText: (message: string, current: string) => string | null = (message, current) => window.prompt(message, current);
+
+  // ---- Pointer input: gestures are recognised here, adapters only forward pointer events ----
+
+  private readonly gesture = new Gesture({
+    viewport: this.viewport,
+    readOnly: () => this.readOnly,
+    pickNode: (sx, sy) => this.pickNode(sx, sy),
+    pickEdge: (sx, sy) => this.pickEdge(sx, sy),
+    selectedEdge: () => this.selectedEdge,
+    select: (node, edge) => this.select(node, edge),
+    toggleSelected: node => this.toggleSelected(node),
+    selectInRect: (a, b) => this.selectInRect(a, b),
+    addLink: (a, b) => this.addLink(a, b),
+    dragStart: (node, alone) => this.dragStart(node, alone),
+    dragTo: (node, x, y) => this.dragTo(node, x, y),
+    dragEnd: node => this.dragEnd(node),
+    clickNode: (node, sx, sy) => this.clickNode(node, sx, sy),
+    linkHandleDragStart: (x, y, tolerance) => this.linkHandleDragStart(x, y, tolerance),
+    linkDragStart: (link, x, y) => this.linkDragStart(link, x, y),
+    linkDragTo: (x, y) => this.linkDragTo(x, y),
+    linkDragEnd: () => this.linkDragEnd(),
+    doubleClick: (sx, sy) => this.doubleClick(sx, sy),
+    contextMenu: (sx, sy) => this.contextMenu(sx, sy),
+  });
+
+  /** A pointer touched down. `mods` change the tool for this gesture only (Shift = link, Ctrl/Cmd = select, Alt = alone). */
+  pointerDown(p: PointerInput, mods?: GestureOverrides): void { this.gesture.pointerDown(p, mods); }
+  pointerMove(p: PointerInput): void { this.gesture.pointerMove(p); }
+  pointerUp(p: PointerInput): void { this.gesture.pointerUp(p); }
+  /** Ends that pointer's gesture (all gestures when no id is given) without a tap or drop; moves already made are kept and committed. */
+  pointerCancel(id?: number): void { this.gesture.pointerCancel(id); }
+  /** Lets time pass without pointer events (call every frame, same clock as the events): fires touch long presses. */
+  tick(time: number): void { this.gesture.tick(time); }
+
+  get tool(): Tool { return this.gesture.tool; }
+  /** What dragging does: 'move' (default) moves nodes and pans, 'link' draws links, 'select' box-selects and toggles nodes. */
+  setTool(tool: Tool): void { this.gesture.tool = tool; }
+  /** Cursor that fits the pointer's situation; input adapters copy it to the view. */
+  get cursor(): Cursor { return this.gesture.cursor; }
+  /** Node under a hovering mouse. */
+  get hover(): GraphNode | null { return this.gesture.hover; }
+  /** Node being dragged. */
+  get drag(): GraphNode | null { return this.gesture.drag; }
+  /** Node a link is being drawn from. */
+  get linking(): GraphNode | null { return this.gesture.linking; }
+  /** Pointer position in world coordinates. */
+  get mouse(): Point { return this.gesture.pointer; }
+  /** Selection rectangle being dragged, in world coordinates. */
+  get marquee(): { x0: number; y0: number; x1: number; y1: number } | null { return this.gesture.marquee; }
 
   private listeners: { [K in keyof EditorEvents]: Set<(payload: EditorEvents[K]) => void> } = {
     change: new Set(), selection: new Set(), nodeclick: new Set(), contextmenu: new Set(),
@@ -214,7 +258,7 @@ export abstract class Editor {
 
   loadGraph(data: GraphData): void {
     this.graph.setData(data);
-    this.hover = null;
+    this.gesture.reset();
     this.select(null);
     this.viewport.centerOrigin();
     this.relayout(1);
@@ -332,50 +376,50 @@ export abstract class Editor {
       this.select(null);
     } else if (this.selectedNodes().length) {
       this.selectedNodes().forEach(n => this.graph.removeNode(n));
-      this.hover = null;
+      this.gesture.hover = null;
       this.select(null);
     } else return;
     this.relayout(.5);
     this.commit('edit');
   }
 
-  // ---- Pointer and keyboard behaviour; subclasses override what differs ----
+  // ---- Gesture hooks: called only by the gesture module, in order (start, moves, end once); coordinates in world space unless named sx/sy ----
 
   private dragMoved = false;
 
-  /** A node was grabbed; `alone` is true when Alt was held. Overrides must call super. */
-  dragStart(_node: GraphNode, _alone = false): void {
+  /** A node drag began (the pointer passed the tap slop); `alone` = move only this node. Overrides must call super. */
+  protected dragStart(_node: GraphNode, _alone = false): void {
     this.dragMoved = false;
   }
 
-  /** A node drag or click finished; commits a layout change if the drag moved anything. Overrides must call super. */
-  dragEnd(_node?: GraphNode): void {
+  /** A node drag finished; commits a layout change if it moved anything. Overrides must call super. */
+  protected dragEnd(_node: GraphNode): void {
     if (!this.dragMoved) return;
     this.dragMoved = false;
     this.commit('layout');
   }
 
-  /** A node was clicked without being dragged; reports it to `nodeclick` listeners. */
-  clickNode(node: GraphNode, x: number, y: number): void {
+  /** A node was tapped without being dragged; reports it to `nodeclick` listeners with its view position. */
+  protected clickNode(node: GraphNode, x: number, y: number): void {
     this.emit('nodeclick', { node: nodeToData(node), x, y });
   }
 
   /** The grabbed node moved to a world position. */
-  dragTo(node: GraphNode, x: number, y: number): void {
+  protected dragTo(node: GraphNode, x: number, y: number): void {
     if (node.x === x && node.y === y) return;
     node.x = x; node.y = y;
     this.dragMoved = true;
   }
 
-  /** Optional link-segment dragging hooks. Coordinates are in world space. */
-  linkDragStart(_link: GraphLink, _x: number, _y: number): boolean { return false; }
-  linkDragTo(_x: number, _y: number): void {}
-  linkDragEnd(): void {}
-  /** Begins dragging a selected link's endpoint handle at a screen position, if supported. */
-  linkHandleDragStart(_sx: number, _sy: number): boolean { return false; }
+  /** Optional link-segment dragging: return true to take the drag. Only called when editing is allowed. */
+  protected linkDragStart(_link: GraphLink, _x: number, _y: number): boolean { return false; }
+  protected linkDragTo(_x: number, _y: number): void {}
+  protected linkDragEnd(): void {}
+  /** Begins dragging the selected link's endpoint handle within `tolerance` (world units) of the point, if supported. */
+  protected linkHandleDragStart(_x: number, _y: number, _tolerance: number): boolean { return false; }
 
-  /** Double-click at a screen position: by default adds a node on empty space. */
-  doubleClick(sx: number, sy: number): void {
+  /** Double tap or double-click at a view position: by default adds a node on empty space. */
+  protected doubleClick(sx: number, sy: number): void {
     if (this.readOnly) return;
     const n = this.pickNode(sx, sy);
     if (n) this.nodeDoubleClick(n);
@@ -384,12 +428,12 @@ export abstract class Editor {
 
   protected nodeDoubleClick(_node: GraphNode): void {}
 
-  /** Returns true when the key was handled. */
-  keyDown(key: string): boolean {
+  /** Returns true when the key was handled. `mods.ctrl` = Ctrl or Cmd held (Ctrl+A selects all). */
+  keyDown(key: string, mods: { ctrl?: boolean } = {}): boolean {
     switch (key) {
       case 'Delete': case 'Backspace': this.deleteSelected(); return true;
       case 'Escape': this.select(null); return true;
-      case 'a': case 'A': return this.ctrlKey ? (this.selectAll(), true) : false;
+      case 'a': case 'A': return mods.ctrl ? (this.selectAll(), true) : false;
       case 'F2': this.renameSelected(); return true;
       case 'w': case 'W': this.weightSelected(); return true;
       case 'd': case 'D': this.toggleDirected(); return true;

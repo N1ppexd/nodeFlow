@@ -6,6 +6,7 @@ An interactive node graph editor with a framework-agnostic canvas core and thin 
 - **FlowChart**: shaped nodes, labelled and routed links, auto-layout, validation, and a step-by-step runner.
 - Both share a data model with arbitrary JSON node data and a compact text format.
 - Export graphs as Mermaid or DOT, and import a documented subset of either into flowcharts.
+- Works with mouse, keyboard and touch: pinch to zoom, long press for the context menu, and a `tool` prop for drawing links or box-selecting without modifier keys.
 
 ## Demo
 

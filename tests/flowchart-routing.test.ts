@@ -9,6 +9,19 @@ function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
 }
 
+/** Presses a mouse at a point, as the browser adapter would; the test viewport maps world = view coordinates. */
+function press(editor: FlowEditor, at: { x: number; y: number }) {
+  let last = at;
+  const input = (x: number, y: number) => ({ id: 1, x, y, type: 'mouse' as const, time: 0 });
+  const v = editor.viewport;
+  const s = v.toScreen(at.x, at.y);
+  editor.pointerDown(input(s.x, s.y));
+  return {
+    to(x: number, y: number) { last = { x, y }; const q = v.toScreen(x, y); editor.pointerMove(input(q.x, q.y)); return this; },
+    up() { const q = v.toScreen(last.x, last.y); editor.pointerUp(input(q.x, q.y)); },
+  };
+}
+
 function setup(): { editor: FlowEditor; link: GraphLink } {
   const editor = new FlowEditor();
   editor.loadGraph({
@@ -50,22 +63,22 @@ function assertOrthogonal(editor: FlowEditor, link: GraphLink): void {
 {
   const { editor, link } = setup();
   const original = JSON.stringify(link.waypoints);
-  editor.dragStart(link.s);
-  for (let i = 1; i <= 10; i++) editor.dragTo(link.s, i * 10, i * 10);
+  const drag = press(editor, link.s);
+  for (let i = 1; i <= 10; i++) drag.to(i * 10, i * 10);
   const stepped = JSON.stringify(link.waypoints);
-  editor.dragTo(link.s, 0, 0);
+  drag.to(0, 0);
   assert(JSON.stringify(link.waypoints) === original, 'Returning a node to its starting point changed its route');
-  editor.dragTo(link.s, 100, 100);
+  drag.to(100, 100);
   assert(JSON.stringify(link.waypoints) === stepped, 'Route depends on the number of pointer movements');
-  editor.dragEnd();
+  drag.up();
 }
 
 {
   const { editor, link } = setup();
-  editor.dragTo(link.s, 30, 40);
+  press(editor, link.s).to(30, 40).up();
   assert(!!link.waypoints?.some(p => p.x === 100 && p.y === 100), 'Moving the source discarded the distant bend');
   assertOrthogonal(editor, link);
-  editor.dragTo(link.t, 350, 240);
+  press(editor, link.t).to(350, 240).up();
   assert(!!link.waypoints?.some(p => p.x === 100 && p.y === 100), 'Moving the target discarded the distant bend');
   assertOrthogonal(editor, link);
   const restored = new FlowEditor();
@@ -77,27 +90,25 @@ function assertOrthogonal(editor: FlowEditor, link: GraphLink): void {
   const { editor, link } = setup();
   editor.select(null, link);
   const tip = editor.shape.boundary(link.t, 300, 180);
-  assert(editor.linkHandleDragStart(tip.x, tip.y), 'Target handle not selectable');
-  editor.linkDragTo(400, 200);
-  editor.linkDragEnd();
+  press(editor, tip).to(400, 200).up();
+  assert(link.t.x === 300 && link.t.y === 200 && editor.selectedEdge === link, 'Target handle not selectable: the press dragged the node');
   let points = editor.linkPoints(link);
   assert(points[points.length - 2].x > link.t.x && points[points.length - 2].y === link.t.y,
     `Target did not attach on the right: ${JSON.stringify(points)}`);
   assertOrthogonal(editor, link);
 
   const source = editor.shape.boundary(link.s, points[1].x, points[1].y);
-  assert(editor.linkHandleDragStart(source.x, source.y), 'Source handle not selectable');
-  editor.linkDragTo(0, -100);
-  editor.linkDragEnd();
+  press(editor, source).to(0, -100).up();
+  assert(link.s.x === 0 && link.s.y === 0, 'Source handle not selectable: the press dragged the node');
   points = editor.linkPoints(link);
   assert(points[1].x === link.s.x && points[1].y < link.s.y,
     `Source did not attach on top: ${JSON.stringify(points)}`);
   assert(points[2].x !== points[1].x || points[2].y < points[1].y,
     `Source attachment immediately reverses into the node: ${JSON.stringify(points)}`);
   assertOrthogonal(editor, link);
-  editor.dragStart(link.s);
-  for (let i = 1; i <= 10; i++) editor.dragTo(link.s, i * 10, i * 10);
-  editor.dragEnd();
+  const move = press(editor, link.s);
+  for (let i = 1; i <= 10; i++) move.to(i * 10, i * 10);
+  move.up();
   points = editor.linkPoints(link);
   assert(points[1].x === link.s.x && points[1].y < link.s.y, 'Node movement lost the selected attachment side');
   assertOrthogonal(editor, link);
@@ -113,9 +124,8 @@ function assertOrthogonal(editor: FlowEditor, link: GraphLink): void {
   editor.select(null, link);
   const points = editor.linkPoints(link);
   const tip = editor.shape.boundary(link.t, points[points.length - 2].x, points[points.length - 2].y);
-  assert(editor.linkHandleDragStart(tip.x, tip.y), 'Automatic route handle not selectable');
-  editor.linkDragTo(300, -100);
-  editor.linkDragEnd();
+  press(editor, tip).to(300, -100).up();
+  assert(link.t.x === 300 && link.t.y === 0 && !!link.waypoints, 'Automatic route handle not selectable');
   assertOrthogonal(editor, link);
   assert(editor.linkPoints(link).at(-2)!.y < link.t.y, 'Automatic straight link did not attach on top');
   const restored = new FlowEditor();

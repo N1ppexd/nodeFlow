@@ -118,19 +118,19 @@ export class ForceEditor extends Editor {
 
   private carried: GraphNode[] = [];
 
-  override dragStart(node: GraphNode, alone = false): void {
+  protected override dragStart(node: GraphNode, alone = false): void {
     super.dragStart(node, alone);
     this.carried = this.dragSubtree && !alone ? treeDescendants(this.graph, node).filter(n => !n.pinned) : [];
     this.sim.reheat(.3);
   }
 
-  override dragTo(node: GraphNode, x: number, y: number): void {
+  protected override dragTo(node: GraphNode, x: number, y: number): void {
     const dx = x - node.x, dy = y - node.y;
     super.dragTo(node, x, y);
     for (const n of this.carried) { n.x += dx; n.y += dy; }
   }
 
-  override dragEnd(node?: GraphNode): void {
+  protected override dragEnd(node: GraphNode): void {
     this.carried = [];
     super.dragEnd(node);
   }

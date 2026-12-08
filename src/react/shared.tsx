@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import type { CommitKind, Editor, LinkStyle, NodePatch } from '../canvas/editor';
+import type { CommitKind, Editor, LinkStyle, NodePatch, Tool } from '../canvas/editor';
 import type { GraphView } from '../canvas/view';
 import { graphToText, parseDefinition } from '../core/format';
 import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types';
@@ -14,6 +14,12 @@ export interface GraphProps {
   linkStyle?: LinkStyle;
   /** Disables adding, removing and renaming. Nodes can still be dragged. */
   readOnly?: boolean;
+  /**
+   * What dragging does, for touch screens without modifier keys: `'move'` (default) moves nodes and pans,
+   * `'link'` draws a link from the pressed node, `'select'` box-selects on empty space and toggles tapped nodes.
+   * Shift, Ctrl/Cmd and Alt still override it per gesture.
+   */
+  tool?: Tool;
   /**
    * Called once per action that changed the graph, with the new graph. `kind` is `'edit'` for structure and metadata
    * (nodes, links, labels, kinds, data, weights, direction) and `'layout'` for positions, routes and pins
@@ -68,7 +74,7 @@ export interface GraphHandle {
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
 export function useGraphView<E extends Editor>(
   mount: (canvas: HTMLCanvasElement) => GraphView<E>,
-  { data, directed, linkStyle, readOnly = false, onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
+  { data, directed, linkStyle, readOnly = false, tool = 'move', onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<GraphView<E> | null>(null);
@@ -102,6 +108,10 @@ export function useGraphView<E extends Editor>(
   useEffect(() => {
     if (viewRef.current) viewRef.current.editor.readOnly = readOnly;
   }, [readOnly]);
+
+  useEffect(() => {
+    viewRef.current?.editor.setTool(tool);
+  }, [tool]);
 
   // Only listens while the prop is set, so the browser's menu stays untouched otherwise
   const wantsContextMenu = !!onContextMenu;
