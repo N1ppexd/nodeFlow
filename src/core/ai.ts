@@ -1,4 +1,4 @@
-import { parseText } from './format';
+import { parseDefinition, parseText } from './format';
 import type { GraphData } from './types';
 
 /** Paste into an AI system prompt so it answers in the text format `loadFromAIText` understands. */
@@ -46,11 +46,10 @@ export function loadFromAIText(text: string): AIGraphResult {
   const cleaned = cleanAIText(text).trim();
   if (cleaned.startsWith('{')) {
     try {
-      const data = JSON.parse(cleaned) as GraphData;
-      if (Array.isArray(data.nodes) && Array.isArray(data.links)) return { data, warnings };
-      warnings.push('JSON must have "nodes" and "links" arrays');
+      return { data: parseDefinition(cleaned), warnings };
     } catch (e) {
-      warnings.push(`Invalid JSON: ${(e as Error).message}`);
+      const message = (e as Error).message;
+      warnings.push(e instanceof SyntaxError ? `Invalid JSON: ${message}` : message);
     }
     return { data: { nodes: [], links: [] }, warnings };
   }

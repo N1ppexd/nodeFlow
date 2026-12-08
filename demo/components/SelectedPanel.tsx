@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FlowChartHandle, NodeGraphHandle, GraphHandle, Selection } from '../../src';
+import { ROOT_KIND, type FlowChartHandle, type NodeGraphHandle, type GraphHandle, type Selection } from '../../src';
 import { KINDS } from '../examples';
 import type { Mode } from '../tabs';
 import { Section } from './ui';
@@ -49,11 +49,11 @@ export function SelectedPanel({ mode, api, selection }: { mode: Mode; api: Graph
                   onChange={e => api?.updateNode(node.id, { weight: number(e.target.value) })} />
               </label>
               <button className="btn" onClick={() => (api as NodeGraphHandle).setRoot(node.id)}>
-                {node.kind === 'root' ? 'Unset tree root' : 'Set as tree root'}
+                {node.kind === ROOT_KIND ? 'Unset tree root' : 'Set as tree root'}
               </button>
             </>
           )}
-          {mode === 'mindmap' && node.kind !== 'root' && (
+          {mode === 'mindmap' && node.kind !== ROOT_KIND && (
             <button className="btn" onClick={() => (api as NodeGraphHandle).setRoot(node.id)}>Make root</button>
           )}
           {mode === 'flowchart' && (

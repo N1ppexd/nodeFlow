@@ -57,7 +57,7 @@ Extra `NodeGraph` props:
 
 Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
 
-`NodeGraph` adds: `arrange('force' | 'circle' | 'tree' | 'radial')`, a one-off layout that works with physics off, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. `'radial'` puts the root in the middle, spreads its children evenly around it and fans deeper nodes out inside their parent's sector, away from the root.
+`NodeGraph` adds: `arrange('force' | 'circle' | 'tree' | 'radial' | 'auto')`, a one-off layout that works with physics off and fits the view afterwards, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. `'radial'` puts the root in the middle, spreads its children evenly around it and fans deeper nodes out inside their parent's sector, away from the root. `'auto'` picks from the graph: `'tree'` when the root has at most two children, `'radial'` when it has more and `'force'` when there is no root; children are counted as the tree layout sees them, so a directed link into the root doesn't count. Handy after `loadText` for mind maps.
 
 `FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `resetSelectedRoute()`, `validate()`, `clearIssues()`.
 
@@ -72,7 +72,7 @@ const diagram = graphToMermaid(ref.current!.getData());
 ref.current!.load(parseMermaid(diagram));
 ```
 
-See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text.
+See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text; JSON must have `nodes` and `links` arrays, otherwise it throws.
 
 ### Using both in one app
 
