@@ -55,3 +55,4 @@ React Native support: input is done (gestures recognised from raw pointer events
 
 ## Docs
 Update `README.md` and `docs/api.md` (the props tables live there) whenever the public API changes.
+The README and guide examples keep their data in a commented variable above the component, and each React example has a screenshot in `docs/images/` taken from that exact code (render it in a scratch Vite app against the packed package, headless Chrome, `device_scale_factor=2`). Change the code and the screenshot together; nodes with x/y should sit around (0, 0), the centre of the initial view.

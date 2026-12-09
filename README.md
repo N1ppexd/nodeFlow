@@ -37,33 +37,51 @@ To use the library from another local project, build it with `npm run build`, ru
 
 ### React example
 
-Give the graph's container a height; the component fills its parent.
+A service map drawn with `NodeGraph`. The data is a plain object of nodes and links, and the physics simulation lays it out:
 
 ```tsx
 import { useRef } from 'react';
 import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
+import type { GraphData } from '@n1ppe/nodeflow';
+
+// The graph to show. Each node needs a unique `id`; `label` is the text drawn on it.
+// Links connect node ids. These nodes have no x/y, so the physics simulation places them.
+const network: GraphData = {
+  nodes: [
+    { id: 'web', label: 'Web app' },
+    { id: 'api', label: 'API' },
+    { id: 'auth', label: 'Auth' },
+    { id: 'db', label: 'Database' },
+    { id: 'cache', label: 'Cache' },
+    { id: 'queue', label: 'Queue' },
+  ],
+  links: [
+    { source: 'web', target: 'api', directed: true },             // directed: draws an arrow
+    { source: 'api', target: 'auth', directed: true },
+    { source: 'api', target: 'db', directed: true, weight: 3 },   // weight: drawn on the link
+    { source: 'api', target: 'cache', directed: true, weight: 1 },
+    { source: 'api', target: 'queue', directed: true },
+  ],
+};
 
 export function Network() {
+  // The handle runs actions on the graph: arrange, fitView, getData, loadText, ...
   const ref = useRef<NodeGraphHandle>(null);
   return (
     <>
-      <div style={{ height: 500 }}>
-        <NodeGraph
-          ref={ref}
-          data={{
-            nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
-            links: [{ source: 'a', target: 'b', weight: 5 }],
-          }}
-          physics={false}
-        />
+      {/* The graph fills its parent, so give the parent a height. */}
+      <div style={{ height: 400 }}>
+        <NodeGraph ref={ref} data={network} nodeShape="rounded" />
       </div>
-      <button onClick={() => ref.current?.arrange('tree')}>
-        Arrange as tree
-      </button>
+      <button onClick={() => ref.current?.arrange('tree')}>Arrange as tree</button>
     </>
   );
 }
 ```
+
+<img src="docs/images/example-network.png" alt="The example: Web app links to API, which links to Auth, Database (weight 3), Cache (weight 1) and Queue" width="600">
+
+More examples, including a flowchart and a hand-placed graph, are in the [guide](docs/guide.md#examples).
 
 ## Documentation
 
