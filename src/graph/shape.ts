@@ -1,7 +1,7 @@
-import type { GraphNode } from '../core/types';
-import type { NodeShape } from '../canvas/editor';
-import { measureText } from '../core/text';
-import { wrapText } from '../core/wrap';
+import type { GraphNode } from '../core/types.js';
+import type { NodeShape } from '../canvas/editor.js';
+import { measureText } from '../core/text.js';
+import { wrapText } from '../core/wrap.js';
 
 /** Silhouette of a node: a circle (sized by link count), a box, or a box with rounded corners. Boxes grow to fit the title, wrapping long titles onto several lines. */
 export type NodeShapeKind = 'circle' | 'box' | 'rounded';

@@ -1,5 +1,5 @@
-import { mountView, type GraphView } from '../canvas/view';
-import { ForceEditor } from './editor';
+import { mountView, type GraphView } from '../canvas/view.js';
+import { ForceEditor } from './editor.js';
 
 /** Mounts a physics-driven graph on a canvas (no framework needed). The canvas must be sized with CSS. */
 export function mountNodeGraph(canvas: HTMLCanvasElement): GraphView<ForceEditor> {

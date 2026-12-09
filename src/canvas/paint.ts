@@ -1,5 +1,5 @@
-import type { Viewport } from '../core/viewport';
-import type { DrawCommand, Scene } from './scene';
+import type { Viewport } from '../core/viewport.js';
+import type { DrawCommand, Scene } from './scene.js';
 
 /** Draws a scene on a 2D canvas context: clears it, applies the view's pan and zoom (times `dpr`), then paints the commands in order. */
 export function paintScene(ctx: CanvasRenderingContext2D, scene: Scene, viewport: Viewport, dpr = 1): void {

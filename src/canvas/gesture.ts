@@ -1,5 +1,5 @@
-import type { GraphLink, GraphNode } from '../core/types';
-import type { Viewport } from '../core/viewport';
+import type { GraphLink, GraphNode } from '../core/types.js';
+import type { Viewport } from '../core/viewport.js';
 
 /** `touch` covers fingers on any device; mice and pens count as `mouse`. */
 export type PointerType = 'mouse' | 'touch';

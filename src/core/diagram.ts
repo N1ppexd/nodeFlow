@@ -1,4 +1,4 @@
-import type { GraphData, NodeData, NodeId } from './types';
+import type { GraphData, NodeData, NodeId } from './types.js';
 
 /** Assign stable, portable identifiers without conflating numeric and string IDs. */
 export function diagramIds(data: GraphData): Map<NodeId, string> {

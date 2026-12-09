@@ -1,10 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared';
-import type { RunState } from './run';
-import type { FlowDirection } from './layout';
-import type { FlowIssue } from './validate';
-import { DEFAULT_MAX_WIDTH } from './shape';
-import { mountFlowchart } from './view';
+import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared.js';
+import type { RunState } from './run.js';
+import type { FlowDirection } from './layout.js';
+import type { FlowIssue } from './validate.js';
+import { DEFAULT_MAX_WIDTH } from './shape.js';
+import { mountFlowchart } from './view.js';
 
 export interface FlowChartProps extends GraphProps {
   /** Dragged nodes snap to this grid size; 0 turns snapping off. Default 10. */

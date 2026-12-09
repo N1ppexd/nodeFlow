@@ -1,10 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle } from 'react';
-import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared';
-import { mountNodeGraph } from './view';
-import type { Forces } from './simulation';
-import type { ArrangeLayout } from './editor';
-import type { NodeId } from '../core/types';
-import type { NodeShapeKind, NodeStyle } from './shape';
+import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared.js';
+import { mountNodeGraph } from './view.js';
+import type { Forces } from './simulation.js';
+import type { ArrangeLayout } from './editor.js';
+import type { NodeId } from '../core/types.js';
+import type { NodeShapeKind, NodeStyle } from './shape.js';
 
 export interface NodeGraphProps extends GraphProps {
   /** Force parameters; any omitted value keeps its default. */

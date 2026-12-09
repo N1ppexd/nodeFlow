@@ -3,72 +3,147 @@
 [Home](../README.md) · [API reference](api.md) · [Data and text format](data-format.md)
 
 ## Examples
-### Example: a node graph in React
+
+### A node graph in React
+
+A hand-placed map with travel costs on the links:
 
 ```tsx
-import { useRef } from 'react';
-import { NodeGraph, type NodeGraphHandle } from 'nodeflow/graph';
+import { NodeGraph } from '@n1ppe/nodeflow/graph';
+import type { GraphData } from '@n1ppe/nodeflow';
 
-export function Network() {
-  const ref = useRef<NodeGraphHandle>(null);
+// A hand-placed map: nodes with x/y stay where you put them (physics is off below).
+// Positions are in world units; (0, 0) starts in the middle of the view. Nodes with x/y are
+// pinned (drawn with a ring); double-click one to unpin it.
+// `data` keeps any JSON with a node; it isn't drawn, but onNodeClick and getData() return it.
+// Link weights are drawn on the links, e.g. as travel costs.
+const quest: GraphData = {
+  nodes: [
+    { id: 'village', label: 'Village', x: -180, y: 0 },
+    { id: 'forest', label: 'Forest', x: 0, y: -90, data: { danger: 2 } },
+    { id: 'cave', label: 'Cave', x: 0, y: 90, data: { danger: 4 } },
+    { id: 'castle', label: 'Castle', x: 180, y: 0, data: { boss: 'Dragon' } },
+  ],
+  links: [
+    { source: 'village', target: 'forest', weight: 2 },
+    { source: 'village', target: 'cave', weight: 5 },
+    { source: 'forest', target: 'castle', weight: 4 },
+    { source: 'cave', target: 'castle', weight: 1 },
+  ],
+};
+
+export function Quest() {
   return (
-    <>
-      <div style={{ height: 500 }}>
-        <NodeGraph
-          ref={ref}
-          data={{
-            nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }],
-            links: [{ source: 'a', target: 'b', weight: 5 }, { source: 'a', target: 'c' }],
-          }}
-          physics={false}                      // draw by hand, nodes don't move
-          onChange={graph => console.log(graph)}
-        />
-      </div>
-      <button onClick={() => ref.current?.arrange('tree')}>Arrange as tree</button>
-    </>
+    <div style={{ height: 400 }}>
+      <NodeGraph
+        data={quest}
+        physics={false}                                         // nodes only move when dragged
+        onNodeClick={node => console.log(node.label, node.data)}
+        onChange={(graph, { kind }) => console.log(kind, graph)} // 'edit' or 'layout', once per action
+      />
+    </div>
   );
 }
 ```
 
-### Example: a flowchart in React
+<img src="images/example-quest.png" alt="The example: Village links to Forest (2) and Cave (5); Forest and Cave link to Castle (4 and 1)" width="600">
+
+### A flowchart in React
+
+A flowchart written in nodeFlow's text format:
 
 ```tsx
-import { FlowChart, parseText } from 'nodeflow/flowchart';
+import { FlowChart, parseText } from '@n1ppe/nodeflow/flowchart';
 
-<div style={{ height: 500 }}>
-  <FlowChart
-    data={parseText('Start :: start\nStart -> Ready?\nReady? :: decision\nReady? -> Go | Yes\nReady? -> Wait | No')}
-    onNodeClick={(node, pos) => showPopup(node, pos)}
-  />
-</div>
+// parseText turns nodeFlow's text format into graph data ({ nodes, links }), one statement per line:
+//   A -> B          a link from A to B; nodes are created from the names you use
+//   A -> B | Yes    a link labelled "Yes"
+//   A :: decision   sets A's kind, which picks its shape: start and end are pills,
+//                   decision is a diamond, io a parallelogram, anything else a box
+// The nodes get no positions, so FlowChart lays them out top to bottom.
+const order = parseText(`
+Start :: start
+Start -> Check stock
+Check stock -> In stock?
+In stock? :: decision
+In stock? -> Ship order | Yes
+In stock? -> Notify customer | No
+Ship order -> Done
+Notify customer -> Done
+Done :: end
+`);
+
+export function Order() {
+  return (
+    <div style={{ height: 460 }}>
+      <FlowChart data={order} onNodeClick={node => console.log('clicked', node.label)} />
+    </div>
+  );
+}
 ```
 
-Nodes without `x`/`y` are arranged automatically.
+<img src="images/example-flowchart.png" alt="The example: Start, Check stock, the decision In stock? with Yes to Ship order and No to Notify customer, both ending in Done" width="600">
 
-### Example: a plain web page (no React)
+### A plain web page (no React components)
+
+`mountNodeGraph` puts the same editor on a `<canvas>` you already have. `react` and `react-dom` must still be installed (they are peer dependencies).
 
 ```ts
-import { mountNodeGraph, parseText } from 'nodeflow/graph';
+import { mountNodeGraph, parseText } from '@n1ppe/nodeflow/graph';
 
-const canvas = document.querySelector('canvas')!;   // give it a sized container
+// The graph in nodeFlow's text format: "A - B" is a link without an arrow, "A -> B" one with an arrow.
+const triangle = parseText(`
+A - B
+B - C
+A - C
+`);
+
+// Size the canvas with CSS (e.g. width: 100%; height: 400px); the editor follows its size.
+const canvas = document.querySelector('canvas')!;
 const { editor, destroy } = mountNodeGraph(canvas);
-editor.loadGraph(parseText('A - B\nB - C\nA - C'));
-editor.on('change', ({ data, kind }) => console.log(kind, data));   // kind: 'edit' | 'layout'
-// destroy() when you are done
+editor.loadGraph(triangle);
+
+// Called once per action; kind is 'edit' (structure, labels, data) or 'layout' (positions).
+editor.on('change', ({ data, kind }) => console.log(kind, data));
+
+// Call destroy() when you remove the canvas: it stops the animation loop and the listeners.
 ```
 
-Use `mountFlowchart` from `nodeflow/flowchart` the same way.
+Use `mountFlowchart` from `@n1ppe/nodeflow/flowchart` the same way.
 
-### Example: just the data (no UI)
+### Just the data (no UI)
+
+The text format and the data model work without drawing anything, e.g. on a server or in a build script:
 
 ```ts
-import { parseText, graphToText } from 'nodeflow/flowchart';
+import { parseText, graphToText } from '@n1ppe/nodeflow/flowchart';
 
-const graph = parseText('A -> B | Yes\nA = {"hp": 10}');
-console.log(graphToText(graph));
+// parseText: text format -> GraphData. "= {json}" attaches data to a node.
+const dialogue = parseText(`
+Start :: start
+Start -> Ask name
+Ask name -> Greet | Got it
+Greet = {"text": "Hello!"}
+`);
+// dialogue.nodes: [
+//   { id: 'Start', label: 'Start', kind: 'start' },
+//   { id: 'Ask name', label: 'Ask name' },
+//   { id: 'Greet', label: 'Greet', data: { text: 'Hello!' } },
+// ]
+// dialogue.links: [
+//   { source: 'Start', target: 'Ask name', directed: true },
+//   { source: 'Ask name', target: 'Greet', directed: true, label: 'Got it' },
+// ]
+
+// graphToText: GraphData -> text format (kinds and data first, then the links).
+console.log(graphToText(dialogue));
+// Start :: start
+// Greet = {"text":"Hello!"}
+// Start -> Ask name
+// Ask name -> Greet | Got it
 ```
 
-Generated graphs from an AI can be loaded with `loadFromAIText` (See [Generating graphs with AI](data-format.md#generating-graphs-with-ai)).
+Generated graphs from an AI can be loaded with `loadFromAIText` (see [Generating graphs with AI](data-format.md#generating-graphs-with-ai)). The whole text format is described in [Data and text format](data-format.md).
 
 
 ## Developing locally
@@ -86,6 +161,8 @@ npm run typecheck
 Shift+drag node to node adds an edge; click an edge or node (canvas focused) and press Delete to remove;
 F2 renames; W sets the weight of the selected link (or node); D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
 In `NodeGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
+
+Flowchart links route orthogonally around nodes where space permits. Drag a link segment to adjust it; select the link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON (the text format does not keep them). Select a link and press U, or call `resetSelectedRoute()`, to restore automatic routing; auto-layout also resets routes. See [Flowchart features](api.md#flowchart-features) in the API reference.
 
 Touch screens: drag to move nodes or pan, pinch with two fingers to zoom, double tap where you would double-click, long press where you would right-click. There are no modifier keys, so set the `tool` prop (`'link'` to draw links, `'select'` to box-select and toggle nodes) from your own toolbar.
 

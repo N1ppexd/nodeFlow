@@ -1,10 +1,10 @@
-import type { Point } from '../canvas/editor';
-import { HANDLE } from '../canvas/gesture';
-import { THEME, linkPath, type DrawCommand } from '../canvas/scene';
-import type { GraphLink, GraphNode, NodeId } from '../core/types';
-import type { FlowEditor } from './editor';
-import type { RunState } from './run';
-import { FLOW_FONT_SIZE, FLOW_KINDS, FLOW_LINE_HEIGHT, IO_SKEW, flowCornerRadius, shapeOf } from './shape';
+import type { Point } from '../canvas/editor.js';
+import { HANDLE } from '../canvas/gesture.js';
+import { THEME, linkPath, type DrawCommand } from '../canvas/scene.js';
+import type { GraphLink, GraphNode, NodeId } from '../core/types.js';
+import type { FlowEditor } from './editor.js';
+import type { RunState } from './run.js';
+import { FLOW_FONT_SIZE, FLOW_KINDS, FLOW_LINE_HEIGHT, IO_SKEW, flowCornerRadius, shapeOf } from './shape.js';
 
 const FLAGGED = '#ff4d4d';
 const VISITED = '#7be08c';

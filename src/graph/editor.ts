@@ -1,10 +1,10 @@
-import { Editor } from '../canvas/editor';
-import type { DrawCommand } from '../canvas/scene';
-import { forceNodes } from './scene';
-import type { GraphData, GraphNode, NodeId } from '../core/types';
-import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape';
-import { Simulation, type Forces } from './simulation';
-import { autoLayout, radialLayout, treeDescendants, treeLayout, ROOT_KIND } from './tree';
+import { Editor } from '../canvas/editor.js';
+import type { DrawCommand } from '../canvas/scene.js';
+import { forceNodes } from './scene.js';
+import type { GraphData, GraphNode, NodeId } from '../core/types.js';
+import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape.js';
+import { Simulation, type Forces } from './simulation.js';
+import { autoLayout, radialLayout, treeDescendants, treeLayout, ROOT_KIND } from './tree.js';
 
 /** 'auto' picks 'tree', 'radial' or 'force' from the graph's shape (see `arrange`). */
 export type ArrangeLayout = 'force' | 'circle' | 'tree' | 'radial' | 'auto';

@@ -1,10 +1,10 @@
-import { Graph, linkToData, nodeToData, validWeight } from '../core/graph';
-import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types';
-import { Viewport } from '../core/viewport';
-import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture';
-import { buildScene, type DrawCommand, type Scene } from './scene';
+import { Graph, linkToData, nodeToData, validWeight } from '../core/graph.js';
+import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types.js';
+import { Viewport } from '../core/viewport.js';
+import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture.js';
+import { buildScene, type DrawCommand, type Scene } from './scene.js';
 
-export type { Cursor, GestureOverrides, PointerInput, PointerType, Tool } from './gesture';
+export type { Cursor, GestureOverrides, PointerInput, PointerType, Tool } from './gesture.js';
 
 export interface Point { x: number; y: number }
 

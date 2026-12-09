@@ -1,5 +1,5 @@
-import { parseDefinition, parseText } from './format';
-import type { GraphData } from './types';
+import { parseDefinition, parseText } from './format.js';
+import type { GraphData } from './types.js';
 
 /** Paste into an AI system prompt so it answers in the text format `loadFromAIText` understands. */
 export const GRAPH_FORMAT_PROMPT = `Describe the graph using ONLY the following line-based text format, with no explanation.
