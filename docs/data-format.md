@@ -70,7 +70,7 @@ A line-based format for writing graphs by hand, read by `parseText` and written 
 A - B -> C        # a chain: A to B plain, B to C with an arrow
 D                 # a node on its own
 D: Dee            # title
-D :: decision     # kind (one word)
+D :: decision     # kind (the rest of the line, so "D :: enemy npc" works)
 D = {"hp": 10}    # JSON data
 A @ 0,0           # fixed position (pins the node)
 A -> B            # arrow from A to B ("A <- B" is B to A)
@@ -84,7 +84,7 @@ A [3]             # node weight
 - **Links**: `->` draws an arrow and `<-` one the other way; `-`, `--`, `<->` and `,` make plain links. A line may chain several links (`A - B - C`).
 - **Labels and weights** after `|` or in `[n]` apply to the last link on the line.
 - **Titles** keep a trailing `[n]`: `A: Pick [2]` is a title, not a weight. A link label that itself ends in `[n]` is written with a trailing ` []` (`A -> B | Pick [2] []`) so it isn't read as a weight.
-- **Kinds** are one word: `A :: big kind` is not a kind.
+- **Kinds** are the rest of the line after `::`, so they may be several words (`Guard :: enemy npc`); spaces at the ends are dropped, and `A ::` with nothing after it sets no kind.
 
 ### What the text keeps
 

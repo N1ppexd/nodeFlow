@@ -12,6 +12,7 @@ const LINK_SEP = /\s*(<->|->|<-|--|-|,)\s*/;
  *   A @ x,y          fixed position        A: Title text
  *   A -> B [5]       link weight (also "| Yes [5]")      A [3]   node weight
  *   A :: decision    node kind             A = {"hp": 10}   JSON data attached to the node
+ *   A :: enemy npc   a kind may be several words: the rest of the line
  */
 export function parseText(text: string, warnings?: string[]): GraphData {
   const nodes = new Map<string, NodeData>();
@@ -54,8 +55,11 @@ export function parseText(text: string, warnings?: string[]): GraphData {
     if (label === undefined && (m = body.match(/^(.+?)\s*@\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)$/))) {
       const n = get(m[1].trim());
       n.x = +m[2]; n.y = +m[3]; n.pinned = true;
-    } else if (label === undefined && (m = body.match(/^(.+?)\s*::\s*(\S+)$/))) {
-      get(m[1].trim()).kind = m[2];
+    } else if (label === undefined && (m = body.match(/^(.+?)\s*::(.*)$/))) {
+      // The rest of the line is the kind, so it may be several words; "A ::" alone sets nothing
+      const kind = m[2].trim();
+      const n = get(m[1].trim());
+      if (kind) n.kind = kind;
     } else if (label === undefined && (m = body.match(/^(.+?)\s*:\s*(.+)$/))) {
       get(m[1].trim()).label = m[2].trim();
     } else {
