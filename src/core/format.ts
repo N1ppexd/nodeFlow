@@ -1,4 +1,4 @@
-import type { GraphData, NodeData } from './types';
+import type { GraphData, NodeData } from './types.js';
 
 const WEIGHT = /\s*\[\s*(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*\]$/i;
 /** Written after a label that itself ends in "[...]" so it isn't read back as a weight. */

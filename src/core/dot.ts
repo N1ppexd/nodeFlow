@@ -1,5 +1,5 @@
-import { diagramIds, inferTerminators, validateFlowLinks } from './diagram';
-import type { GraphData, NodeData } from './types';
+import { diagramIds, inferTerminators, validateFlowLinks } from './diagram.js';
+import type { GraphData, NodeData } from './types.js';
 
 function quote(value: string): string {
   if (/[\x00-\x09\x0b-\x1f\x7f]/.test(value)) throw new Error('DOT labels cannot contain control characters other than newline');

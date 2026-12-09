@@ -1,8 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import type { CommitKind, Editor, LinkStyle, NodePatch, Tool } from '../canvas/editor';
-import type { GraphView } from '../canvas/view';
-import { graphToText, parseDefinition } from '../core/format';
-import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types';
+import type { CommitKind, Editor, LinkStyle, NodePatch, Tool } from '../canvas/editor.js';
+import type { GraphView } from '../canvas/view.js';
+import { graphToText, parseDefinition } from '../core/format.js';
+import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types.js';
 
 /** Props shared by every graph component. */
 export interface GraphProps {

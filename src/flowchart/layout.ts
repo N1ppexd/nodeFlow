@@ -1,5 +1,5 @@
-import type { Graph } from '../core/graph';
-import type { GraphNode } from '../core/types';
+import type { Graph } from '../core/graph.js';
+import type { GraphNode } from '../core/types.js';
 
 /** Flow direction for auto-layout: top to bottom, or left to right. */
 export type FlowDirection = 'TB' | 'LR';

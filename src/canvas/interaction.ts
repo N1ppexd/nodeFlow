@@ -1,4 +1,4 @@
-import type { Editor, PointerInput } from './editor';
+import type { Editor, PointerInput } from './editor.js';
 
 /**
  * Browser input adapter: forwards DOM pointer events to the editor's gesture recognition and keeps the cursor in step.

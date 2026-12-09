@@ -1,4 +1,4 @@
-import type { GraphData, LinkData, NodeData, NodeId } from '../core/types';
+import type { GraphData, LinkData, NodeData, NodeId } from '../core/types.js';
 
 export interface FlowIssue {
   level: 'error' | 'warning';

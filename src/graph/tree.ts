@@ -1,5 +1,5 @@
-import type { Graph } from '../core/graph';
-import type { GraphNode } from '../core/types';
+import type { Graph } from '../core/graph.js';
+import type { GraphNode } from '../core/types.js';
 
 const GAP_X = 70;
 const GAP_Y = 90;

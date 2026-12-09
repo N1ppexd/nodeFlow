@@ -1,6 +1,6 @@
-import type { GraphLink, GraphNode, NodeId } from '../core/types';
-import { measureText } from '../core/text';
-import type { Editor, Point } from './editor';
+import type { GraphLink, GraphNode, NodeId } from '../core/types.js';
+import { measureText } from '../core/text.js';
+import type { Editor, Point } from './editor.js';
 
 /** What a draw command shows, so tests and other painters can find things without knowing the geometry. */
 export type SceneRole =

@@ -1,12 +1,12 @@
-import { Editor, type Point } from '../canvas/editor';
-import type { DrawCommand } from '../canvas/scene';
-import { flowNodes, linkHandles, runPathLink } from './scene';
-import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types';
-import { layeredLayout, type FlowDirection } from './layout';
-import { FlowRouter } from './router';
-import { FlowRunner, type RunState } from './run';
-import { createFlowShape } from './shape';
-import { validateFlowchart, type FlowIssue } from './validate';
+import { Editor, type Point } from '../canvas/editor.js';
+import type { DrawCommand } from '../canvas/scene.js';
+import { flowNodes, linkHandles, runPathLink } from './scene.js';
+import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types.js';
+import { layeredLayout, type FlowDirection } from './layout.js';
+import { FlowRouter } from './router.js';
+import { FlowRunner, type RunState } from './run.js';
+import { createFlowShape } from './shape.js';
+import { validateFlowchart, type FlowIssue } from './validate.js';
 
 /** Kinds that `cycleKind` steps through (undefined = plain process box). */
 const KIND_CYCLE: (string | undefined)[] = [undefined, 'start', 'end', 'decision', 'io'];

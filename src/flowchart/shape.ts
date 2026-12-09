@@ -1,7 +1,7 @@
-import type { NodeShape } from '../canvas/editor';
-import type { GraphNode } from '../core/types';
-import { measureText } from '../core/text';
-import { wrapText } from '../core/wrap';
+import type { NodeShape } from '../canvas/editor.js';
+import type { GraphNode } from '../core/types.js';
+import { measureText } from '../core/text.js';
+import { wrapText } from '../core/wrap.js';
 
 /** Title font size in px. */
 export const FLOW_FONT_SIZE = 13;

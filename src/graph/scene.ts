@@ -1,8 +1,8 @@
-import type { GraphNode } from '../core/types';
-import { THEME, nodeWeight, type DrawCommand } from '../canvas/scene';
-import type { ForceEditor } from './editor';
-import { LABEL_FONT_SIZE, LABEL_LINE_HEIGHT, labelFitsCircle, nodeOutline, wrapLabel } from './shape';
-import { ROOT_KIND } from './tree';
+import type { GraphNode } from '../core/types.js';
+import { THEME, nodeWeight, type DrawCommand } from '../canvas/scene.js';
+import type { ForceEditor } from './editor.js';
+import { LABEL_FONT_SIZE, LABEL_LINE_HEIGHT, labelFitsCircle, nodeOutline, wrapLabel } from './shape.js';
+import { ROOT_KIND } from './tree.js';
 
 const PIN_RING = THEME.highlight;
 const ROOT_RING = '#ffd166';

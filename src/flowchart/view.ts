@@ -1,5 +1,5 @@
-import { mountView, type GraphView } from '../canvas/view';
-import { FlowEditor } from './editor';
+import { mountView, type GraphView } from '../canvas/view.js';
+import { FlowEditor } from './editor.js';
 
 /** Mounts a flowchart on a canvas (no framework needed). The canvas must be sized with CSS. */
 export function mountFlowchart(canvas: HTMLCanvasElement, maxWidth?: number): GraphView<FlowEditor> {

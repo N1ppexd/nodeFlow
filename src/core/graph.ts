@@ -1,4 +1,4 @@
-import type { GraphData, GraphLink, GraphNode, LinkData, NodeData } from './types';
+import type { GraphData, GraphLink, GraphNode, LinkData, NodeData } from './types.js';
 
 /** Deep copy of a JSON-serialisable value, so callers never share mutable state with the graph. */
 const cloneData = <T>(v: T): T => JSON.parse(JSON.stringify(v));

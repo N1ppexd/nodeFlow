@@ -1,4 +1,4 @@
-import type { GraphData, LinkData, NodeData, NodeId } from '../core/types';
+import type { GraphData, LinkData, NodeData, NodeId } from '../core/types.js';
 
 /** One way forward from the current node. */
 export interface RunChoice {

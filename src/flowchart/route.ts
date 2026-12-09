@@ -1,4 +1,4 @@
-import type { GraphLink, GraphNode } from '../core/types';
+import type { GraphLink, GraphNode } from '../core/types.js';
 
 export interface Point { x: number; y: number }
 interface Rect { l: number; t: number; r: number; b: number }

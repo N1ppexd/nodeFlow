@@ -1,7 +1,7 @@
-import type { NodeShape, Point } from '../canvas/editor';
-import type { Graph } from '../core/graph';
-import type { GraphLink, GraphNode } from '../core/types';
-import { compactRoute, manualRoute, reconnectRoute, routeLink } from './route';
+import type { NodeShape, Point } from '../canvas/editor.js';
+import type { Graph } from '../core/graph.js';
+import type { GraphLink, GraphNode } from '../core/types.js';
+import { compactRoute, manualRoute, reconnectRoute, routeLink } from './route.js';
 
 type LinkDrag = {
   kind: 'segment';

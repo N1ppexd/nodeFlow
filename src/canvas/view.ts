@@ -1,6 +1,6 @@
-import type { Editor } from './editor';
-import { bindInteraction } from './interaction';
-import { CanvasPainter } from './paint';
+import type { Editor } from './editor.js';
+import { bindInteraction } from './interaction.js';
+import { CanvasPainter } from './paint.js';
 
 export interface GraphView<E extends Editor = Editor> {
   editor: E;

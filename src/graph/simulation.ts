@@ -1,5 +1,5 @@
-import type { Graph } from '../core/graph';
-import type { GraphNode } from '../core/types';
+import type { Graph } from '../core/graph.js';
+import type { GraphNode } from '../core/types.js';
 
 export interface Forces {
   /** Strength of node-to-node repulsion. */

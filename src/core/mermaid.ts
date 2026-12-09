@@ -1,5 +1,5 @@
-import { diagramIds, inferTerminators, validateFlowLinks } from './diagram';
-import type { GraphData, NodeData } from './types';
+import { diagramIds, inferTerminators, validateFlowLinks } from './diagram.js';
+import type { GraphData, NodeData } from './types.js';
 
 function encodeLabel(value: string): string {
   return value.replace(/[&#"<>|\r\n]/g, char => `#${char.codePointAt(0)};`);
