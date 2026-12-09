@@ -12,76 +12,93 @@ An interactive node graph editor for React: thin React components on a canvas co
 
 Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and FlowChart.
 
-Flowchart links route orthogonally around nodes where space permits. Drag a link segment to adjust it; select the link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON. Select a link and choose **Refresh route** or press U to restore automatic routing, discarding its manual bends and attachment sides. Auto-layout also resets routes. The text format does not preserve routes.
-
 <img src="image.png" alt="NodeGraph demo" width="100%">
 
 <img src="image-1.png" alt="FlowChart demo" width="100%">
 
-## Getting started
-
-Install it from npm, together with React (a required peer dependency):
+## Install
 
 ```sh
 npm install @n1ppe/nodeflow react react-dom
 ```
 
-To run the demo locally, clone this repository and run:
+React is a required peer dependency.
+
+## Usage
+
+Each flavour is one React component. Pass it the graph data and it draws an editable graph:
+
+```tsx
+<NodeGraph data={graph} />   // free-form graph, laid out by physics
+<FlowChart data={chart} />   // flowchart, laid out top to bottom
+```
+
+The data is `{ nodes, links }`: write it as an object, or let `parseText` build it from a few lines of text, as in the examples below. Either component fills its parent, so give the parent a height.
+
+### Node graph
+
+```tsx
+import { NodeGraph, parseText } from '@n1ppe/nodeflow/graph';
+
+// parseText reads nodeFlow's text format and returns the graph data ({ nodes, links }).
+// One link per line: "A -> B" draws an arrow from A to B, "[3]" puts a weight on the link.
+// Nodes are created from the names, and the physics simulation lays them out.
+const network = parseText(`
+Web app -> API
+API -> Auth
+API -> Database [3]
+API -> Cache [1]
+API -> Queue
+`);
+
+export function Network() {
+  return (
+    // The graph fills its parent, so give the parent a height.
+    <div style={{ height: 360 }}>
+      <NodeGraph data={network} nodeShape="rounded" />
+    </div>
+  );
+}
+```
+
+<img src="docs/images/example-network.png" alt="The example: Web app links to API, which links to Auth, Queue, Database (weight 3) and Cache (weight 1)" width="600">
+
+### Flowchart
+
+```tsx
+import { FlowChart, parseText } from '@n1ppe/nodeflow/flowchart';
+
+// "A :: kind" picks a node's shape (start/end: pill, decision: diamond, others: box)
+// and "| Yes" labels a link. FlowChart lays the chart out top to bottom.
+const order = parseText(`
+Start :: start
+Start -> In stock?
+In stock? :: decision
+In stock? -> Ship order | Yes
+In stock? -> Notify customer | No
+`);
+
+export function Order() {
+  return (
+    <div style={{ height: 360 }}>
+      <FlowChart data={order} />
+    </div>
+  );
+}
+```
+
+<img src="docs/images/example-flowchart-short.png" alt="The example: Start leads to the decision In stock?, with Yes to Ship order and No to Notify customer" width="600">
+
+The [guide](docs/guide.md#examples) has more examples: graph data written as an object, a hand-placed graph with node data, callbacks, a plain web page without the React components, and the text format on its own.
+
+## Run the demo locally
 
 ```sh
 npm install
 npm run dev
 ```
 
-To use the library from another local project, build it with `npm run build`, run `npm link` in this repository, and then run `npm link @n1ppe/nodeflow` in the other project. See the [API reference](docs/api.md#using-it-in-a-react-project) for more integration options.
-
-### React example
-
-A service map drawn with `NodeGraph`. The data is a plain object of nodes and links, and the physics simulation lays it out:
-
-```tsx
-import { useRef } from 'react';
-import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
-import type { GraphData } from '@n1ppe/nodeflow';
-
-// The graph to show. Each node needs a unique `id`; `label` is the text drawn on it.
-// Links connect node ids. These nodes have no x/y, so the physics simulation places them.
-const network: GraphData = {
-  nodes: [
-    { id: 'web', label: 'Web app' },
-    { id: 'api', label: 'API' },
-    { id: 'auth', label: 'Auth' },
-    { id: 'db', label: 'Database' },
-    { id: 'cache', label: 'Cache' },
-    { id: 'queue', label: 'Queue' },
-  ],
-  links: [
-    { source: 'web', target: 'api', directed: true },             // directed: draws an arrow
-    { source: 'api', target: 'auth', directed: true },
-    { source: 'api', target: 'db', directed: true, weight: 3 },   // weight: drawn on the link
-    { source: 'api', target: 'cache', directed: true, weight: 1 },
-    { source: 'api', target: 'queue', directed: true },
-  ],
-};
-
-export function Network() {
-  // The handle runs actions on the graph: arrange, fitView, getData, loadText, ...
-  const ref = useRef<NodeGraphHandle>(null);
-  return (
-    <>
-      {/* The graph fills its parent, so give the parent a height. */}
-      <div style={{ height: 400 }}>
-        <NodeGraph ref={ref} data={network} nodeShape="rounded" />
-      </div>
-      <button onClick={() => ref.current?.arrange('tree')}>Arrange as tree</button>
-    </>
-  );
-}
-```
-
-<img src="docs/images/example-network.png" alt="The example: Web app links to API, which links to Auth, Database (weight 3), Cache (weight 1) and Queue" width="600">
-
-More examples, including a flowchart and a hand-placed graph, are in the [guide](docs/guide.md#examples).
+To try the library from another local project, build it with `npm run build`, run `npm link` in this repository, and then run `npm link @n1ppe/nodeflow` in the other project. See the [API reference](docs/api.md#using-it-in-a-react-project) for more integration options.
 
 ## Documentation
 
