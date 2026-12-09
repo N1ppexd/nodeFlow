@@ -12,9 +12,17 @@ An interactive node graph editor for React: thin React components on a canvas co
 
 Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and FlowChart.
 
-<img src="image.png" alt="NodeGraph demo" width="100%">
+**Node graph**: a random graph laid out by the physics simulation, coloured by group.
 
-<img src="image-1.png" alt="FlowChart demo" width="100%">
+<img src="docs/images/demo-node-graph.png" alt="The Node graph tab: a 30-node random graph in five colours, laid out by physics, beside the physics, node style and link style controls" width="100%">
+
+**Flowchart**: an NPC behaviour flowchart with decisions, labelled Yes/No branches and orthogonally routed links.
+
+<img src="docs/images/demo-flowchart.png" alt="The Flowchart tab: an NPC behaviour chart from Start through Patrol area and decisions such as Player detected? and Player in attack range? to Die, beside the layout and run controls" width="100%">
+
+**Mind map**: a NodeGraph with a root node, arranged radially around it.
+
+<img src="docs/images/demo-mind-map.png" alt="The Mind map tab: Trip in the middle with Flights, Hotel and Packing around it, and their children further out" width="100%">
 
 ## Install
 
