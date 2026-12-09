@@ -89,7 +89,7 @@ const switchTo = (next) => {
 
 When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange the graph itself (a flowchart arranges any graph that has unpositioned nodes). See [`demo/App.tsx`](../demo/App.tsx).
 
-Without React: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`; the `change` payload is `{ data, kind }` (see `onChange`).
+Mounting directly on a canvas, without the components: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`; the `change` payload is `{ data, kind }` (see `onChange`). `react` and `react-dom` are required peer dependencies even here, because every entry point imports React.
 
 **Input from other platforms.** The editor recognises gestures itself from raw pointer events, so another input source (a test, a native touch layer) only forwards them:
 

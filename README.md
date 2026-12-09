@@ -1,6 +1,6 @@
 # nodeFlow
 
-An interactive node graph editor with a framework-agnostic canvas core and thin React components.
+An interactive node graph editor for React: thin React components on a canvas core.
 
 - **NodeGraph**: free-form graphs with optional physics, layouts, and node and link weights.
 - **FlowChart**: shaped nodes, labelled and routed links, auto-layout, validation, and a step-by-step runner.
@@ -65,7 +65,7 @@ export function Network() {
 - [API reference](docs/api.md): entry points, React props and handles, and flowchart features.
 - [Data and text format](docs/data-format.md): graph data, text syntax, and generating graphs with AI.
 
-The canvas core can also be used without React. It runs in browsers, including Electron and a WebView inside React Native, but not in native React Native views.
+The editors can also be mounted directly on a canvas element (see the [API reference](docs/api.md)); `react` and `react-dom` must still be installed, as they are required peer dependencies. It runs in browsers, including Electron and a WebView inside React Native, but not in native React Native views.
 
 ## License
 

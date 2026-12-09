@@ -1,7 +1,7 @@
 {
   "name": "nodeflow",
   "version": "0.1.0",
-  "description": "Interactive node graph editor: a physics-driven force graph and a static flowchart, framework-agnostic core with React components.",
+  "description": "Interactive node graph editor for React: a physics-driven force graph and a static flowchart on a canvas core.",
   "keywords": [
     "node-graph",
     "graph-editor",
@@ -57,14 +57,6 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    },
-    "react-dom": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
