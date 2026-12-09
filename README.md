@@ -66,3 +66,7 @@ export function Network() {
 - [Data and text format](docs/data-format.md): graph data, text syntax, and generating graphs with AI.
 
 The canvas core can also be used without React. It runs in browsers, including Electron and a WebView inside React Native, but not in native React Native views.
+
+## License
+
+[MIT](LICENSE) © N1ppexd
