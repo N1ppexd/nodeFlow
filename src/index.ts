@@ -1,3 +1,4 @@
-// Everything. To pull in only one flavour, import from 'nodeflow/graph' or 'nodeflow/flowchart'.
-export * from './graph';
-export * from './flowchart';
+// Everything. To pull in only one flavour, import from '@n1ppe/nodeflow/graph' or '@n1ppe/nodeflow/flowchart'.
+// The explicit '/index' matters: in dist, './graph' would resolve to the bundled graph.js (no types) before graph/index.d.ts.
+export * from './graph/index';
+export * from './flowchart/index';

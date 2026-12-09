@@ -38,7 +38,7 @@ In `FlowChart`, `A -> B` and `B -> A` can coexist; any other duplicate link betw
 
 ## Mermaid and DOT
 
-Export any graph with `graphToMermaid(data)` or `graphToDot(data)` from any entry point. Import flowcharts with `parseMermaid(text)` or `parseDot(text)` from `nodeflow/flowchart` or `nodeflow`, then pass the returned `GraphData` to `FlowChart` or its `load` handle. These functions throw on unsupported or invalid input. In the demo's **Data** panel, choose a format and select **Current as mermaid/dot** to export; in Flowchart mode, paste a diagram and select **Apply** to import. **Expand editor** opens a larger editor for the same text and format. **Show data** also displays and copies Mermaid or DOT alongside text and JSON.
+Export any graph with `graphToMermaid(data)` or `graphToDot(data)` from any entry point. Import flowcharts with `parseMermaid(text)` or `parseDot(text)` from `@n1ppe/nodeflow/flowchart` or `@n1ppe/nodeflow`, then pass the returned `GraphData` to `FlowChart` or its `load` handle. These functions throw on unsupported or invalid input. In the demo's **Data** panel, choose a format and select **Current as mermaid/dot** to export; in Flowchart mode, paste a diagram and select **Apply** to import. **Expand editor** opens a larger editor for the same text and format. **Show data** also displays and copies Mermaid or DOT alongside text and JSON.
 
 The supported subset is deliberately smaller than the full languages:
 
@@ -62,7 +62,7 @@ flowchart TB
 3. Pass `data` to a graph component. If `warnings` isn't empty (or `validateFlowchart(data)` finds issues), send those messages back to the model and ask it to fix its output.
 
 ```ts
-import { GRAPH_FORMAT_PROMPT, loadFromAIText } from 'nodeflow/flowchart';
+import { GRAPH_FORMAT_PROMPT, loadFromAIText } from '@n1ppe/nodeflow/flowchart';
 const { data, warnings } = loadFromAIText(modelReply);
 ```
 

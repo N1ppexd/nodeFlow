@@ -20,6 +20,12 @@ Flowchart links route orthogonally around nodes where space permits. Drag a link
 
 ## Getting started
 
+Install it from npm, together with React (a required peer dependency):
+
+```sh
+npm install @n1ppe/nodeflow react react-dom
+```
+
 To run the demo locally, clone this repository and run:
 
 ```sh
@@ -27,7 +33,7 @@ npm install
 npm run dev
 ```
 
-To use the library from another local project, build it with `npm run build`, run `npm link` in this repository, and then run `npm link nodeflow` in the other project. See the [API reference](docs/api.md#using-it-in-a-react-project) for more integration options.
+To use the library from another local project, build it with `npm run build`, run `npm link` in this repository, and then run `npm link @n1ppe/nodeflow` in the other project. See the [API reference](docs/api.md#using-it-in-a-react-project) for more integration options.
 
 ### React example
 
@@ -35,7 +41,7 @@ Give the graph's container a height; the component fills its parent.
 
 ```tsx
 import { useRef } from 'react';
-import { NodeGraph, type NodeGraphHandle } from 'nodeflow/graph';
+import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
 
 export function Network() {
   const ref = useRef<NodeGraphHandle>(null);

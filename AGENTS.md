@@ -6,6 +6,7 @@ Reusable TypeScript node-graph editor library (canvas core + thin React wrappers
 - `npm run dev` – demo app (Vite). Only one dev server per project is allowed (vite lock); reuse the running one or pass `--bypass-lock`.
 - `npm run typecheck` – `tsc --noEmit`
 - `npm run build` – library (ES + CJS, multi-entry) + `.d.ts` via `tsconfig.build.json` into `dist/`
+- `npm run check:package` – after a build, type-checks a consumer of `dist` through the `exports` map (`scripts/check-package.mjs`). Part of `prepublishOnly`. Published as `@n1ppe/nodeflow`. In `src/index.ts` re-export `./graph/index`, not `./graph`: in `dist`, `./graph` resolves to the untyped `graph.js` first.
 - `npm run build:demo` – demo into `dist-demo/`
 - Remove `dist` and `dist-demo` after verification builds.
 - `npm test` – compiles every `tests/*.test.ts` to a temp folder and runs them (`tests/run.mjs`; plain asserts, no framework). `npm test -- gesture` runs only files whose name contains `gesture`. New test files are picked up automatically.

@@ -4,17 +4,17 @@
 
 ## Entry points
 
-- `nodeflow/graph`: `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, and the shared data/format API.
-- `nodeflow/flowchart`: `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, and the shared data/format API.
-- `nodeflow`: everything.
+- `@n1ppe/nodeflow/graph`: `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, and the shared data/format API.
+- `@n1ppe/nodeflow/flowchart`: `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, and the shared data/format API.
+- `@n1ppe/nodeflow`: everything.
 
 Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation.
 
 ## Using it in a React project
 
 ```tsx
-import { NodeGraph, type NodeGraphHandle } from 'nodeflow/graph';
-import { FlowChart, type FlowChartHandle } from 'nodeflow/flowchart';
+import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
+import { FlowChart, type FlowChartHandle } from '@n1ppe/nodeflow/flowchart';
 
 <div style={{ height: 600 }}>
   <NodeGraph
@@ -64,10 +64,10 @@ Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSe
 
 ### Mermaid and DOT
 
-`graphToMermaid(data)` and `graphToDot(data)` export any `GraphData` and are available from all entry points. `parseMermaid(text)` and `parseDot(text)` import the supported flowchart subset and are exported from `nodeflow/flowchart` and `nodeflow`. They return `GraphData` or throw on invalid or unsupported input.
+`graphToMermaid(data)` and `graphToDot(data)` export any `GraphData` and are available from all entry points. `parseMermaid(text)` and `parseDot(text)` import the supported flowchart subset and are exported from `@n1ppe/nodeflow/flowchart` and `@n1ppe/nodeflow`. They return `GraphData` or throw on invalid or unsupported input.
 
 ```tsx
-import { graphToMermaid, parseMermaid } from 'nodeflow/flowchart';
+import { graphToMermaid, parseMermaid } from '@n1ppe/nodeflow/flowchart';
 
 const diagram = graphToMermaid(ref.current!.getData());
 ref.current!.load(parseMermaid(diagram));
@@ -115,7 +115,7 @@ editor.setTool('link');     // same as the tool prop
 
 Coordinates and sizes are in world units: apply `editor.viewport` (`screen = world * k + (x, y)`). Every command may carry `fill` (paint first), `stroke` with `lineWidth`, `dash` and `alpha`. Each one is also tagged with what it shows: `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`) and `node` (id) or `link` (index in the graph's links), which is handy for tests and for hit areas of your own. Text widths come from a canvas by default; without a DOM, call `setTextMeasurer((text, size) => width)` before mounting. Taps move less than 4px (mouse) or 10px (touch); double taps fall within 300ms and 20px; a touch held 500ms opens the context menu; two fingers pinch-zoom and pan. `editor.cursor` reports the cursor to show.
 
-To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link nodeflow` there (or `npm i ../path/to/this/repo`).
+To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link @n1ppe/nodeflow` there (or `npm i ../path/to/this/repo`).
 
 ## Flowchart extras
 

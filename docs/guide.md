@@ -7,7 +7,7 @@
 
 ```tsx
 import { useRef } from 'react';
-import { NodeGraph, type NodeGraphHandle } from 'nodeflow/graph';
+import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
 
 export function Network() {
   const ref = useRef<NodeGraphHandle>(null);
@@ -33,7 +33,7 @@ export function Network() {
 ### Example: a flowchart in React
 
 ```tsx
-import { FlowChart, parseText } from 'nodeflow/flowchart';
+import { FlowChart, parseText } from '@n1ppe/nodeflow/flowchart';
 
 <div style={{ height: 500 }}>
   <FlowChart
@@ -48,7 +48,7 @@ Nodes without `x`/`y` are arranged automatically.
 ### Example: a plain web page (no React)
 
 ```ts
-import { mountNodeGraph, parseText } from 'nodeflow/graph';
+import { mountNodeGraph, parseText } from '@n1ppe/nodeflow/graph';
 
 const canvas = document.querySelector('canvas')!;   // give it a sized container
 const { editor, destroy } = mountNodeGraph(canvas);
@@ -57,12 +57,12 @@ editor.on('change', ({ data, kind }) => console.log(kind, data));   // kind: 'ed
 // destroy() when you are done
 ```
 
-Use `mountFlowchart` from `nodeflow/flowchart` the same way.
+Use `mountFlowchart` from `@n1ppe/nodeflow/flowchart` the same way.
 
 ### Example: just the data (no UI)
 
 ```ts
-import { parseText, graphToText } from 'nodeflow/flowchart';
+import { parseText, graphToText } from '@n1ppe/nodeflow/flowchart';
 
 const graph = parseText('A -> B | Yes\nA = {"hp": 10}');
 console.log(graphToText(graph));
