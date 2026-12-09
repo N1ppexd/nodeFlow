@@ -2,6 +2,11 @@
 
 [Home](../README.md) · [API reference](api.md) · [Data and text format](data-format.md)
 
+- [Examples](#examples): [node graph](#a-node-graph-in-react), [flowchart](#a-flowchart-in-react), [plain web page](#a-plain-web-page-no-react-components), [just the data](#just-the-data-no-ui)
+- [Developing locally](#developing-locally)
+- [Controls](#controls)
+- [Structure](#structure)
+
 ## Examples
 
 ### A node graph in React
@@ -150,31 +155,69 @@ Generated graphs from an AI can be loaded with `loadFromAIText` (see [Generating
 
 ```sh
 npm install
-npm run dev          # demo app (demo/) with hot reload
-npm run build        # library -> dist/ (ESM + CJS + .d.ts)
-npm run build:demo   # static demo -> dist-demo/
+npm run dev             # demo app (demo/) with hot reload
+npm test                # every tests/*.test.ts; `npm test -- gesture` runs only matching files
 npm run typecheck
+npm run build           # library -> dist/ (ESM + CJS + .d.ts)
+npm run check:package   # after a build: type-checks a consumer of dist (bundler, nodenext ESM and CommonJS)
+npm run build:demo      # static demo -> dist-demo/
 ```
+
+`npm publish` runs the typecheck, the tests, the build and the package check first (`prepublishOnly`).
 
 ## Controls
 
-Shift+drag node to node adds an edge; click an edge or node (canvas focused) and press Delete to remove;
-F2 renames; W sets the weight of the selected link (or node); D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
-In `NodeGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
+Keyboard shortcuts work while the canvas has focus (click it first).
 
-Flowchart links route orthogonally around nodes where space permits. Drag a link segment to adjust it; select the link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON (the text format does not keep them). Select a link and press U, or call `resetSelectedRoute()`, to restore automatic routing; auto-layout also resets routes. See [Flowchart features](api.md#flowchart-features) in the API reference.
+| Action | Mouse and keyboard |
+|---|---|
+| Move a node | drag it |
+| Pan | drag the background |
+| Zoom | mouse wheel |
+| Add a node | double-click the background |
+| Draw a link | Shift+drag from one node to another |
+| Select | click a node or link |
+| Select several | Ctrl/Cmd+click toggles a node, Ctrl/Cmd+drag on the background box-selects, Ctrl/Cmd+A selects all, Esc clears |
+| Delete | Delete or Backspace removes the selected link, or every selected node |
+| Rename the selected node | F2 |
+| Weight of the selected link (or node) | W (NodeGraph only) |
+| Arrow on the selected link on/off | D |
+| Reverse the selected link | R |
+| Context menu | right-click, only when the app sets `onContextMenu` |
 
-Touch screens: drag to move nodes or pan, pinch with two fingers to zoom, double tap where you would double-click, long press where you would right-click. There are no modifier keys, so set the `tool` prop (`'link'` to draw links, `'select'` to box-select and toggle nodes) from your own toolbar.
+In `NodeGraph`:
+
+| Action | Control |
+|---|---|
+| Pin or unpin a node | double-click it (pinned nodes have a ring and stay put) |
+| Move only one node when `dragSubtree` is on | Alt+drag |
+
+In `FlowChart`:
+
+| Action | Control |
+|---|---|
+| Rename a node | double-click it |
+| Label a link | double-click it, or select it and press L |
+| Cycle the selected node's kind | K (process, start, end, decision, io) |
+| Adjust a link's route | drag a segment; select the link and drag an endpoint handle to change its attachment side |
+| Restore automatic routing | select the link and press U |
+
+Flowchart links route orthogonally around nodes where space permits. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON (the text format does not keep them); `resetSelectedRoute()` does the same as U, and auto-layout resets every route. See [Flowchart features](api.md#flowchart-features) in the API reference.
+
+**Touch screens**: drag to move nodes or pan, pinch with two fingers to zoom, double tap where you would double-click, long press where you would right-click. There are no modifier keys, so set the `tool` prop (`'link'` to draw links, `'select'` to box-select and toggle nodes) from your own toolbar.
 
 ## Structure
 
 ```
 src/
-  index.ts              everything; common.ts is the API shared by both flavours
-  core/                 no DOM: types, graph model, text format, viewport
-  canvas/               shared editor base class, gesture recognition, scene builder, canvas painter, browser input adapter, mount helper
-  graph/                physics simulation, circle nodes, ForceEditor, NodeGraph (React)
-  flowchart/            layered layout, box/diamond shapes, validation, FlowEditor, FlowChart (React)
-  react/shared.tsx      hook and handle shared by the React components
-demo/                   demo app (React) using the library source
+  index.ts         everything; common.ts is the API shared by both flavours
+  core/            no DOM: types, graph model, text format, Mermaid/DOT, AI helpers, text measuring and wrapping, viewport
+  canvas/          editor base class, gesture recognition, scene builder, canvas painter, browser input adapter, mount helper
+  graph/           physics simulation, circle/box node shapes, tree and radial layouts, ForceEditor, NodeGraph (React)
+  flowchart/       shapes, layered layout, link routing, validation, run mode, FlowEditor, FlowChart (React)
+  react/shared.tsx hook and handle shared by the React components
+demo/              demo app (React) using the library source
+docs/              this guide, the API reference, the data format, and screenshots in images/
+tests/             plain-assert tests, run by tests/run.mjs
+scripts/           check-package.mjs, the type check of the built package
 ```
