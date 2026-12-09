@@ -118,7 +118,7 @@ npm install
 npm run dev
 ```
 
-To try the library from another local project, build it with `npm run build`, run `npm link` in this repository, and then run `npm link @n1ppe/nodeflow` in the other project. See the [API reference](docs/api.md#using-it-in-a-react-project) for more integration options.
+To try the library from another local project, build it with `npm run build`, run `npm link` in this repository, and then run `npm link @n1ppe/nodeflow` in the other project. See the [API reference](docs/api.md#react-components) for more integration options.
 
 ## Documentation
 

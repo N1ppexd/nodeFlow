@@ -162,7 +162,7 @@ Shift+drag node to node adds an edge; click an edge or node (canvas focused) and
 F2 renames; W sets the weight of the selected link (or node); D toggles the selected edge's arrow; R reverses it; double-click background to add a node; wheel zooms; drag background pans.
 In `NodeGraph`, double-click a node to pin it. In `FlowChart`, double-click a node to rename it, a link to label it.
 
-Flowchart links route orthogonally around nodes where space permits. Drag a link segment to adjust it; select the link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON (the text format does not keep them). Select a link and press U, or call `resetSelectedRoute()`, to restore automatic routing; auto-layout also resets routes. See [Flowchart extras](api.md#flowchart-extras) in the API reference.
+Flowchart links route orthogonally around nodes where space permits. Drag a link segment to adjust it; select the link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes and are saved as `LinkData.waypoints` in JSON (the text format does not keep them). Select a link and press U, or call `resetSelectedRoute()`, to restore automatic routing; auto-layout also resets routes. See [Flowchart features](api.md#flowchart-features) in the API reference.
 
 Touch screens: drag to move nodes or pan, pinch with two fingers to zoom, double tap where you would double-click, long press where you would right-click. There are no modifier keys, so set the `tool` prop (`'link'` to draw links, `'select'` to box-select and toggle nodes) from your own toolbar.
 

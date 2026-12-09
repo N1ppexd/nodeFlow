@@ -2,15 +2,25 @@
 
 [Home](../README.md) · [Guide](guide.md) · [Data and text format](data-format.md)
 
+- [Entry points](#entry-points)
+- [React components](#react-components): [shared props](#props-shared-by-both), [NodeGraph props](#nodegraph-props), [FlowChart props](#flowchart-props), [ref handle](#ref-handle)
+- [Flowchart features](#flowchart-features): routing, auto-layout, [validation](#validation), [run mode](#run-mode)
+- [Mermaid and DOT](#mermaid-and-dot)
+- [Using both in one app](#using-both-in-one-app)
+- [Without the React components](#without-the-react-components): mounting, events, [input from other platforms](#input-from-other-platforms), [drawing elsewhere](#drawing-elsewhere)
+- [All exports](#all-exports)
+
 ## Entry points
 
-- `@n1ppe/nodeflow/graph`: `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, and the shared data/format API.
-- `@n1ppe/nodeflow/flowchart`: `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, and the shared data/format API.
-- `@n1ppe/nodeflow`: everything.
+| Import from | Contains |
+|---|---|
+| `@n1ppe/nodeflow/graph` | `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, and the shared data/format API |
+| `@n1ppe/nodeflow/flowchart` | `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, run mode, diagram import, and the shared data/format API |
+| `@n1ppe/nodeflow` | everything |
 
-Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation.
+Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation. `react` and `react-dom` are required peer dependencies for every entry.
 
-## Using it in a React project
+## React components
 
 ```tsx
 import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
@@ -27,44 +37,154 @@ import { FlowChart, type FlowChartHandle } from '@n1ppe/nodeflow/flowchart';
 </div>
 ```
 
-The components fill their parent, so give the parent a height.
+The components fill their parent, so give the parent a height. Every prop is optional, and callbacks are opt-in: the library never shows UI of its own (no popups or menus); it only reports what happened.
 
-Props shared by both components:
+### Props shared by both
 
-- `data`: Graph to show. Reloads (layout restarts) when the object identity changes. Passing back the graph from `onChange` does not reset the layout.
-- `directed`: New links created in the editor get arrows. Default: `false` for `NodeGraph`, `true` for `FlowChart`. Per-link: `directed: true` in the data.
-- `linkStyle`: `{ color?, width?, dashed? }`: link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours.
-- `readOnly`: Disables add/remove/rename, link drawing and link-route editing; dragging nodes still works.
-- `tool`: `'move'` (default), `'link'` or `'select'`: what dragging does, for touch screens that have no modifier keys. `'link'` draws a link from the pressed node to the one released on; `'select'` box-selects on empty space and toggles tapped nodes (dragging a node still moves it). Shift (link), Ctrl/Cmd (select) and Alt (move one node) override it per gesture.
-- `onChange(data, { kind })`: Called once per action that changed the graph, with the full `GraphData`. `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
-- `onSelectionChange`: `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all).
-- `onContextMenu`: `{ node, link, x, y, world }` on right-click or a touch long press. Opt-in: the browser menu is only suppressed when set. Pair with the handle's `addNodeAt(world)` and `selectAll()`.
-- `onNodeClick`: `(node, { x, y })` when a node is clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. Opt-in: nothing is shown unless you handle it (the demo shows a data popup this way).
+| Prop | Type | Default | What it does |
+|---|---|---|---|
+| `data` | `GraphData` | | The graph to show. Reloads (layout restarts) when the object identity changes; passing back the graph from `onChange` does not reset the layout. Nodes with `x`/`y` are pinned unless `pinned` is set. `NodeGraph` scatters nodes without a position near the centre and lets physics place them; `FlowChart` arranges the whole chart if any node has no position. |
+| `directed` | `boolean` | `false` (NodeGraph), `true` (FlowChart) | New links drawn in the editor get arrows. Per link: `directed: true` in the data. |
+| `linkStyle` | `{ color?, width?, dashed? }` | thin translucent white | Link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours. |
+| `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes still works. |
+| `tool` | `'move' \| 'link' \| 'select'` | `'move'` | What dragging does, for touch screens that have no modifier keys. `'link'` draws a link from the pressed node to the one released on; `'select'` box-selects on empty space and toggles tapped nodes (dragging a node still moves it). Shift (link), Ctrl/Cmd (select) and Alt (move one node) override it per gesture. |
+| `onChange` | `(data, { kind }) => void` | | Called once per action that changed the graph, with the full `GraphData`. See [`onChange` kinds](#onchange-kinds) below. |
+| `onSelectionChange` | `(selection) => void` | | `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all). Not called again when the selected node is clicked again; use `onNodeClick` for clicks. |
+| `onNodeClick` | `(node, { x, y }) => void` | | A node was clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. The demo shows its data popup this way. |
+| `onContextMenu` | `(info) => void` | | Right-click or touch long press: `{ node, link, x, y, world }`, with the selection updated to what is under the pointer. The browser menu is suppressed only while this is set. Pair it with the handle's `addNodeAt(world)` and `selectAll()`. |
+| `className`, `style` | | | Applied to the wrapper `div` around the canvas (default background `#14161c`). |
 
-Extra `NodeGraph` props:
+<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
 
-- `forces`: Optional `repel`, `linkDistance`, `linkStrength`, and `centerStrength`.
-- `physics`: Defaults to `true`; `false` freezes the layout so nodes only move when dragged.
-- `requireRoot`: Defaults to `false`. Keeps one root node: deleting it promotes another, and an empty graph gets a new "Root" node. The root can only be moved with `setRoot`.
-- `dragSubtree`: Defaults to the value of `requireRoot`. Dragging a node also moves everything below it in the tree `arrange('tree')` would draw (dragging the root moves its whole map); hold Alt while grabbing to move only that node. Pinned nodes stay put.
-- `nodeShape`: `'circle'` (default), `'box'`, or `'rounded'`. Boxes grow to hold the title, wrapping long titles onto several lines instead of growing wider; circles draw the title inside only if it fits, otherwise above.
-- `nodeStyle`: `'filled'` (default), coloured by `group`, or `'outline'`, a hollow ring.
-- `nodeColor`: One CSS colour for every node's fill or ring; defaults to the colour for its `group`.
-- `nodeRadiusScale`: Multiplier for the circle radius, which grows with link count; defaults to `1` and is ignored by boxes.
-- `nodeMaxWidth`: Widest a `box` / `rounded` node grows, in world units, before its title wraps onto more lines; defaults to `160` and is ignored by circles. Changing it doesn't move nodes.
-- `showLabels`: Defaults to `true`; `false` hides node titles.
+### NodeGraph props
 
-`FlowChart` also takes `grid`: the snap size for dragged nodes (default 10, `0` = off), and `nodeMaxWidth`: the widest a node grows, in world units, before its title wraps onto more lines (default `200`; decisions grow taller since a diamond only fits text in its middle). Changing it doesn't move nodes.
+| Prop | Type | Default | What it does |
+|---|---|---|---|
+| `forces` | `{ repel?, linkDistance?, linkStrength?, centerStrength? }` | `900`, `90`, `0.03`, `0.008` (`DEFAULT_FORCES`) | Physics parameters; omitted values keep their default. |
+| `physics` | `boolean` | `true` | `false` freezes the layout, so nodes only move when dragged. |
+| `requireRoot` | `boolean` | `false` | Keeps one root node: deleting it promotes another, and an empty graph gets a new "Root" node. `setRoot` can move the root to another node but not clear it. |
+| `dragSubtree` | `boolean` | value of `requireRoot` | Dragging a node also moves everything below it in the tree `arrange('tree')` would draw (dragging the root moves its whole map). Hold Alt while grabbing to move only that node. Pinned nodes stay put. |
+| `nodeShape` | `'circle' \| 'box' \| 'rounded'` | `'circle'` | Circles draw the title inside only if it fits, otherwise above. Boxes grow to hold the title, wrapping long titles onto several lines instead of growing wider. |
+| `nodeStyle` | `'filled' \| 'outline'` | `'filled'` | Filled nodes are coloured by `group`; outline draws a hollow ring. |
+| `nodeColor` | CSS colour | colour of the node's `group` | One colour for every node's fill or ring. |
+| `nodeRadiusScale` | `number` | `1` | Multiplier for the circle radius, which grows with link count. Ignored by boxes. |
+| `nodeMaxWidth` | `number` | `160` | Widest a `box` / `rounded` node grows, in world units, before its title wraps onto more lines. Ignored by circles. Changing it doesn't move nodes. |
+| `showLabels` | `boolean` | `true` | `false` hides node titles. |
 
-Ref handle (both): `load`, `loadText`, `getData`, `toText`, `addNode`, `deleteSelected`, `updateNode(id, { label, kind, data })`, `renameSelected(label?)`, `labelSelectedEdge(label?)`, `weightSelected(weight?)`, `toggleDirected`, `reverseSelectedEdge`, `fitView`.
+### FlowChart props
 
-`NodeGraph` adds: `arrange('force' | 'circle' | 'tree' | 'radial' | 'auto')`, a one-off layout that works with physics off and fits the view afterwards, and `setRoot(id | null)`, which marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. `'radial'` puts the root in the middle, spreads its children evenly around it and fans deeper nodes out inside their parent's sector, away from the root. `'auto'` picks from the graph: `'tree'` when the root has at most two children, `'radial'` when it has more and `'force'` when there is no root; children are counted as the tree layout sees them, so a directed link into the root doesn't count. Handy after `loadText` for mind maps.
+| Prop | Type | Default | What it does |
+|---|---|---|---|
+| `grid` | `number` | `10` | Snap size for dragged nodes; `0` turns snapping off. |
+| `nodeMaxWidth` | `number` | `200` | Widest a node grows, in world units, before its title wraps onto more lines. Decisions also grow taller, since a diamond only fits text in its middle. The first auto-layout uses it; changing it later doesn't move nodes. |
+| `onRunChange` | `(state: RunState) => void` | | Called when a run starts, steps or stops. See [Run mode](#run-mode). |
 
-`FlowChart` adds: `autoLayout('TB' | 'LR')`, `cycleKind()`, `resetSelectedRoute()`, `validate()`, `clearIssues()`.
+### Ref handle
 
-### Mermaid and DOT
+Both components:
 
-`graphToMermaid(data)` and `graphToDot(data)` export any `GraphData` and are available from all entry points. `parseMermaid(text)` and `parseDot(text)` import the supported flowchart subset and are exported from `@n1ppe/nodeflow/flowchart` and `@n1ppe/nodeflow`. They return `GraphData` or throw on invalid or unsupported input.
+| Method | What it does |
+|---|---|
+| `load(data)` | Loads `GraphData`, like changing the `data` prop. |
+| `loadText(text)` | Loads JSON (with `nodes` and `links` arrays) or the [text format](data-format.md). Throws on invalid input. For Mermaid or DOT, use `load(parseMermaid(text))` (see [Mermaid and DOT](#mermaid-and-dot)). |
+| `getData()` | The current graph as `GraphData`. |
+| `toText()` | The current graph in the text format. |
+| `addNode()` | Adds a node near the centre of the view, linked to the selected node if there is one. |
+| `addNodeAt({ x, y })` | Adds a node at a world position (e.g. `world` from `onContextMenu`), linked to the selected node if there is one. |
+| `selectAll()` | Selects every node. |
+| `deleteSelected()` | Removes the selected link, or else every selected node. |
+| `updateNode(id, patch)` | Changes `label`, `kind`, `data` or `weight`; fields left out are unchanged, and `null` clears `kind`, `data` or `weight`. |
+| `renameSelected(label?)` | Renames the selected node; prompts when no label is given. |
+| `labelSelectedEdge(label?)` | Sets the text on the selected link; prompts when no label is given. |
+| `weightSelected(weight?)` | Sets the weight of the selected link, or the selected node if no link is selected; prompts when omitted, and `null` or empty clears it. `NodeGraph` only: `FlowChart` ignores weights. |
+| `toggleDirected()` | Turns the arrow on the selected link on or off. |
+| `reverseSelectedEdge()` | Flips the selected link (and makes it directed). |
+| `fitView()` | Zooms and pans so the whole graph is visible. |
+
+`NodeGraph` adds:
+
+| Method | What it does |
+|---|---|
+| `arrange(layout?)` | A one-off layout (default `'force'`, see below) that also works with physics off. Pinned nodes stay put; it fits the view afterwards and reports a `'layout'` change. |
+| `setRoot(id \| null)` | Marks the node (kind `root`, drawn with a dashed ring) that `arrange('tree')` and `arrange('radial')` start from. One root at a time; `null` or the current root clears it, unless `requireRoot` is set. |
+
+| `arrange` layout | Result |
+|---|---|
+| `'force'` | Runs the simulation until it settles. |
+| `'circle'` | Spreads the nodes on a ring. |
+| `'tree'` | Top-down tree (or forest) from the root. |
+| `'radial'` | Root in the middle, its children evenly around it, deeper nodes fanning out inside their parent's sector, away from the root. |
+| `'auto'` | Picks from the graph: `'tree'` when the root has at most two children, `'radial'` when it has more, and `'force'` when there is no root. Children are counted as the tree layout sees them, so a directed link into the root doesn't count. Handy after `loadText` for mind maps. |
+
+`FlowChart` adds:
+
+| Method | What it does |
+|---|---|
+| `autoLayout(direction?)` | Arranges the chart in layers, `'TB'` (top to bottom, default) or `'LR'` (left to right). See [Flowchart features](#flowchart-features). |
+| `cycleKind()` | Steps the selected node through process, start, end, decision and io. |
+| `resetSelectedRoute()` | Recalculates the selected link's route, discarding its manual bends and attachment sides. |
+| `validate()` | Checks the chart and returns `FlowIssue[]`; see [Validation](#validation). |
+| `clearIssues()` | Removes the validation highlights. |
+| `runStart()`, `runStep(choice?)`, `runStop()` | Run mode; each returns the new `RunState`. See [Run mode](#run-mode). |
+
+## Flowchart features
+
+- **Shapes** come from the node `kind`: `start` and `end` are pills, `decision` a diamond, `io` a parallelogram, anything else a box (see [Data](data-format.md#data)). A dot on a node marks that it carries `data`. Press K, or call `cycleKind()` or `updateNode(id, { kind })`, to change a kind.
+- **Link labels**: double-click a link or press L.
+- **Snap to grid** while dragging (`grid` prop).
+- **Link routing**: links use horizontal and vertical segments and route around node boxes where space permits.
+  - Drag a segment to adjust it; select a link and drag either endpoint handle to change its attachment side.
+  - Moving a connected node adjusts the nearby route while preserving other manual bends. Moving another node does not reroute a manually adjusted link, so it may overlap that node.
+  - To recalculate a selected link, press U or call `resetSelectedRoute()` on the FlowChart ref or `FlowEditor` (the demo's **Refresh route** button does this). This discards that link's manual bends and attachment sides; auto-layout also resets manual routes.
+  - Manual routes are saved as link `waypoints` in JSON, not in the text format.
+- **Auto-layout**: `autoLayout('TB' | 'LR')` arranges nodes in layers following link direction (cycles are tolerated) and fits the view. The same algorithm is exported as `layeredLayout(editor.graph, sizeOf, { direction, layerGap, nodeGap })`, which works on a mounted editor's graph (defaults `'TB'`, `70`, `40`).
+
+### Validation
+
+`validate()` returns `FlowIssue[]` (`{ level: 'error' | 'warning', code, message, nodeId? }`) and outlines the offending nodes in red until the next edit. It is also available as the pure function `validateFlowchart(data)`.
+
+| `code` | Level | Problem |
+|---|---|---|
+| `no-start` | warning | No node has kind `start`. |
+| `multiple-starts` | warning | An extra start node. |
+| `no-end` | warning | No node has kind `end`. |
+| `unreachable` | error | The node can't be reached from the start. |
+| `dead-end` | warning | A non-end node with no way out. |
+| `end-has-outgoing` | warning | An end node has outgoing links. |
+| `decision-branches` | warning | A decision with fewer than two branches. |
+| `decision-unlabeled` | warning | A decision has a branch without a label. |
+
+### Run mode
+
+A run walks the chart node by node from the start node, highlighting the path. Use it to drive your own logic: `node` includes its `data`.
+
+- `runStart()` starts at the node with kind `start`, else the first node with no incoming link.
+- `runStep(choice?)` moves one node on (starting the run if needed). At a fork (`status: 'waiting'`), pass a branch's target id or link label (case-insensitive) as `choice`.
+- `runStop()` ends the run. Editing the chart also ends it; moving nodes, links or auto-layout doesn't. Validation highlights follow the same rule.
+- `onRunChange(state)` reports each move. Undirected links can be walked both ways.
+
+`RunState` is `{ status, node, choices, path }`:
+
+| Field | Meaning |
+|---|---|
+| `status` | `'idle'` (not started), `'ready'` (one way forward), `'waiting'` (several ways, pass a choice), `'done'` (on an end node), `'stuck'` (no way forward from a non-end node) |
+| `node` | The current node with its `data`, or `null` while idle. |
+| `choices` | The ways forward: `{ to, label? }`. |
+| `path` | Node ids in the order visited (repeats when the chart loops). |
+
+```tsx
+<FlowChart ref={ref} data={data} onRunChange={s => s.node && perform(s.node.data)} />
+// ref.current.runStart(); ref.current.runStep('Yes');
+```
+
+Without a canvas, `new FlowRunner(data)` does the same with `start()`, `step(choice?)`, `reset()` and `state`.
+
+## Mermaid and DOT
+
+| Function | Exported from | Does |
+|---|---|---|
+| `graphToMermaid(data)`, `graphToDot(data)` | every entry point | Export any `GraphData`. |
+| `parseMermaid(text)`, `parseDot(text)` | `@n1ppe/nodeflow/flowchart`, `@n1ppe/nodeflow` | Import the supported flowchart subset. Return `GraphData`, or throw on invalid or unsupported input. |
 
 ```tsx
 import { graphToMermaid, parseMermaid } from '@n1ppe/nodeflow/flowchart';
@@ -73,9 +193,9 @@ const diagram = graphToMermaid(ref.current!.getData());
 ref.current!.load(parseMermaid(diagram));
 ```
 
-See [Mermaid and DOT](data-format.md#mermaid-and-dot) for syntax, shape inference and data that is not preserved. The ref's existing `loadText` continues to accept only JSON or nodeFlow text; JSON must have `nodes` and `links` arrays, otherwise it throws.
+See [Mermaid and DOT](data-format.md#mermaid-and-dot) for the syntax, shape inference and what is not preserved. The handle's `loadText` accepts only JSON or nodeFlow text, not diagrams.
 
-### Using both in one app
+## Using both in one app
 
 They are separate components, so switch between them with state and carry the graph across with `getData()`:
 
@@ -89,9 +209,24 @@ const switchTo = (next) => {
 
 When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange the graph itself (a flowchart arranges any graph that has unpositioned nodes). See [`demo/App.tsx`](../demo/App.tsx).
 
-Mounting directly on a canvas, without the components: `mountNodeGraph(canvas)` / `mountFlowchart(canvas)` return `{ editor, destroy }`. Subscribe with `editor.on('change' | 'selection', fn)`; the `change` payload is `{ data, kind }` (see `onChange`). `react` and `react-dom` are required peer dependencies even here, because every entry point imports React.
+## Without the React components
 
-**Input from other platforms.** The editor recognises gestures itself from raw pointer events, so another input source (a test, a native touch layer) only forwards them:
+`mountNodeGraph(canvas)` and `mountFlowchart(canvas, maxWidth?)` put an editor on a `<canvas>` you already have, sized with CSS. They return `{ editor, destroy }`; `destroy()` stops the frame loop and removes the listeners. `react` and `react-dom` must still be installed, because every entry point imports React. A [plain web page example](guide.md#a-plain-web-page-no-react-components) is in the guide.
+
+`editor` is a `ForceEditor` or `FlowEditor` with the same actions as the ref handle (`loadGraph`, `fitView`, `updateNode`, `deleteSelected`, `arrange`, `autoLayout`, `validate`, `runStart`, ...), and `editor.graph` holds the live graph. Subscribe with `editor.on(event, fn)`, which returns a function that unsubscribes:
+
+| Event | Payload |
+|---|---|
+| `change` | `{ data, kind }`, as in [`onChange`](#onchange-kinds) |
+| `selection` | `{ node, link, nodes }` |
+| `nodeclick` | `{ node, x, y }`, canvas pixels |
+| `contextmenu` | `{ node, link, x, y, world }`; the browser menu is suppressed only while something listens |
+
+Renaming and labelling prompt with `window.prompt` by default; set `editor.promptText = (message, current) => text | null` to use your own UI, or on a platform without one.
+
+### Input from other platforms
+
+The editor recognises gestures itself from raw pointer events, so another input source (a test, a native touch layer) only forwards them:
 
 ```ts
 editor.pointerDown({ id, x, y, type: 'touch', time }, { link, select, alone }); // overrides optional
@@ -100,11 +235,23 @@ editor.pointerUp({ id, x, y, type: 'touch', time });
 editor.pointerCancel(id);   // or pointerCancel() to end everything
 editor.tick(now);           // every frame: fires long presses
 editor.setTool('link');     // same as the tool prop
+editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) selects all
 ```
 
-`x`/`y` are view pixels from the canvas' top-left corner, `time` is in ms on one steady clock.
+`x`/`y` are view pixels from the canvas' top-left corner, `time` is in ms on one steady clock. `editor.cursor` reports the cursor to show.
 
-**Drawing elsewhere.** The editor describes every frame as a `Scene` that is independent of the browser; `mountView` paints it on a canvas with `paintScene`. To draw somewhere else (a native canvas, an SVG, a test), call `editor.scene()` each frame and paint its `commands` in order:
+| Gesture | Rule |
+|---|---|
+| Tap | moves less than 4px (mouse) or 10px (touch) |
+| Double tap | a second tap within 300ms and 20px |
+| Long press (touch) | held 500ms without moving: opens the context menu |
+| Pinch | two fingers zoom and pan |
+
+`keyDown` handles Delete/Backspace, Escape, Ctrl+A, F2 (rename), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
+
+### Drawing elsewhere
+
+The editor describes every frame as a `Scene` that is independent of the browser; `mountView` paints it on a canvas with `paintScene(ctx, scene, viewport, dpr?)`. To draw somewhere else (a native canvas, an SVG, a test), call `editor.scene()` each frame and paint its `commands` in order:
 
 | `type` | Fields | Paint |
 |---|---|---|
@@ -113,24 +260,47 @@ editor.setTool('link');     // same as the tool prop
 | `poly` | `points, closed?` | polyline, closed into a polygon when `closed` |
 | `text` | `x, y, text, size, baseline` | text centred on `x`, `size` px system-ui, `baseline` `'middle'` or `'alphabetic'` |
 
-Coordinates and sizes are in world units: apply `editor.viewport` (`screen = world * k + (x, y)`). Every command may carry `fill` (paint first), `stroke` with `lineWidth`, `dash` and `alpha`. Each one is also tagged with what it shows: `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`) and `node` (id) or `link` (index in the graph's links), which is handy for tests and for hit areas of your own. Text widths come from a canvas by default; without a DOM, call `setTextMeasurer((text, size) => width)` before mounting. Taps move less than 4px (mouse) or 10px (touch); double taps fall within 300ms and 20px; a touch held 500ms opens the context menu; two fingers pinch-zoom and pan. `editor.cursor` reports the cursor to show.
+- **Coordinates** and sizes are in world units: apply `editor.viewport` (`screen = world * k + (x, y)`).
+- **Style**: every command may carry `fill` (painted first), `stroke` with `lineWidth`, `dash` (world units) and `alpha` (0–1).
+- **Tags**: each command says what it shows, with `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`) and `node` (id) or `link` (index in the graph's links). This is handy for tests and for hit areas of your own.
+- **Text widths** come from a canvas by default. Without a DOM, call `setTextMeasurer((text, size) => width)` before mounting (sizes computed earlier are cached); `null` restores the default.
 
-To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link @n1ppe/nodeflow` there (or `npm i ../path/to/this/repo`).
+## All exports
 
-## Flowchart extras
+From every entry point:
 
-- **Shapes** by `kind` (see [Data](data-format.md#data)); a dot on a node marks that it carries `data`.
-- **Link labels**: double-click a link or press L.
-- **Link routing**: links use horizontal and vertical segments and route around node boxes where space permits. Drag a segment to adjust it; select a link and drag either endpoint handle to change its attachment side. Moving a connected node adjusts the nearby route while preserving other manual bends. To recalculate a selected link, use **Refresh route**, press U, or call `resetSelectedRoute()` on the FlowChart ref or FlowEditor. This discards that link's manual bends and attachment sides; auto-layout also resets manual routes. Manual routes are saved as link `waypoints` in JSON, not text. Moving another node does not reroute a manually adjusted link, so it may overlap that node.
-- **Kinds**: press K to cycle the selected node's kind, or `updateNode(id, { kind })`.
-- **Snap to grid** while dragging (`grid` prop).
-- **Auto-layout**: `autoLayout('TB' | 'LR')` arranges nodes in layers following link direction (cycles are tolerated). Also exported as `layeredLayout`.
-- **Validation**: `validate()` returns `FlowIssue[]` and outlines the offending nodes in red until the next edit. Checks: missing/extra start, missing end, unreachable nodes, dead ends, end nodes with outgoing links, decisions with fewer than two branches or unlabeled branches. Also available as the pure function `validateFlowchart(data)`.
+| Export | What |
+|---|---|
+| `Editor` | Base class of `ForceEditor` and `FlowEditor`. |
+| `parseText`, `graphToText` | Text format → `GraphData` and back. |
+| `parseDefinition` | Text format or JSON → `GraphData` (what `loadText` uses); throws on invalid input. |
+| `graphToMermaid`, `graphToDot` | Diagram export. |
+| `GRAPH_FORMAT_PROMPT`, `loadFromAIText`, `cleanAIText` | Generating graphs with an AI; see [Generating graphs with AI](data-format.md#generating-graphs-with-ai). |
+| `randomGraphData(n = 40)` | A random connected graph with five colour groups, for trying things out. |
+| `paintScene`, `setTextMeasurer` | Drawing; see [Drawing elsewhere](#drawing-elsewhere). |
+| Types | `GraphData`, `NodeData`, `LinkData`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkStyle`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult` |
 
-- **Run mode**: walks the chart node by node from the start node (kind `start`), highlighting the path. `runStart()`, `runStep(choice?)` and `runStop()` on the ref; `onRunChange(state)` reports each move. `state` is `{ status, node, choices, path }`, where `node` includes its `data`, so you can trigger your own logic per node. At a fork (`status: 'waiting'`) pass a branch's target id or label to `runStep`. Editing the chart ends the run; moving nodes, links or auto-layout doesn't. Validation highlights follow the same rule. Also available without a canvas as `new FlowRunner(data)` with `start()`, `step(choice?)`, `reset()` and `state`.
+From `@n1ppe/nodeflow/graph`:
 
-```tsx
-<FlowChart ref={ref} data={data} onRunChange={s => s.node && perform(s.node.data)} />
-// ref.current.runStart(); ref.current.runStep('Yes');
-```
+| Export | What |
+|---|---|
+| `NodeGraph`, `mountNodeGraph`, `ForceEditor` | Component, mount helper and editor. |
+| `DEFAULT_FORCES` | The default `forces`. |
+| `ROOT_KIND` | The root node kind, `'root'`. |
+| Types | `NodeGraphProps`, `NodeGraphHandle`, `ArrangeLayout`, `NodeShapeKind`, `NodeStyle`, `Forces` |
 
+From `@n1ppe/nodeflow/flowchart`:
+
+| Export | What |
+|---|---|
+| `FlowChart`, `mountFlowchart`, `FlowEditor` | Component, mount helper and editor. |
+| `layeredLayout` | The auto-layout algorithm. |
+| `validateFlowchart` | Validation as a pure function. |
+| `FlowRunner` | Run mode without a canvas. |
+| `FLOW_KINDS` | The kinds a flowchart draws specially, with their shape and colour. |
+| `parseMermaid`, `parseDot` | Diagram import. |
+| Types | `FlowChartProps`, `FlowChartHandle`, `FlowDirection`, `LayoutOptions`, `FlowIssue`, `FlowShape`, `RunChoice`, `RunState` |
+
+`@n1ppe/nodeflow` exports all of the above.
+
+To try a local build in another project before publishing: `npm run build`, then `npm link` here and `npm link @n1ppe/nodeflow` there (or `npm i ../path/to/this/repo`).
