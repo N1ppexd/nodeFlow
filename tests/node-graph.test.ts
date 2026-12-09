@@ -1,10 +1,9 @@
 import { ForceEditor } from '../src/graph/editor';
 import { parseDefinition } from '../src/core/format';
 import type { GraphData, LinkData } from '../src/core/types';
+import { setTextMeasurer } from '../src/core/text';
 
-Object.defineProperty(globalThis, 'document', {
-  value: { createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 30 }) }) }) },
-});
+setTextMeasurer(() => 30);
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);

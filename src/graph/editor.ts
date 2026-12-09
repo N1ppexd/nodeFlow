@@ -1,4 +1,6 @@
 import { Editor } from '../canvas/editor';
+import type { DrawCommand } from '../canvas/scene';
+import { forceNodes } from './scene';
 import type { GraphData, GraphNode, NodeId } from '../core/types';
 import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape';
 import { Simulation, type Forces } from './simulation';
@@ -107,6 +109,10 @@ export class ForceEditor extends Editor {
   togglePin(node: GraphNode): void {
     node.pinned = !node.pinned;
     this.commit('layout');
+  }
+
+  protected override sceneNodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void {
+    forceNodes(out, this, focus, near);
   }
 
   protected override relayout(strength: number): void {

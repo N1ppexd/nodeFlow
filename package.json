@@ -2,6 +2,25 @@
   "name": "nodeflow",
   "version": "0.1.0",
   "description": "Interactive node graph editor: a physics-driven force graph and a static flowchart, framework-agnostic core with React components.",
+  "keywords": [
+    "node-graph",
+    "graph-editor",
+    "force-directed",
+    "flowchart",
+    "mind-map",
+    "canvas",
+    "react",
+    "typescript"
+  ],
+  "author": "N1ppexd",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/N1ppexd/nodeFlow.git"
+  },
+  "homepage": "https://github.com/N1ppexd/nodeFlow#readme",
+  "bugs": {
+    "url": "https://github.com/N1ppexd/nodeFlow/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -32,7 +51,8 @@
     "build": "vite build --config vite.lib.config.ts && tsc -p tsconfig.build.json",
     "build:demo": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -54,5 +74,6 @@
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
-  }
+  },
+  "license": "MIT"
 }

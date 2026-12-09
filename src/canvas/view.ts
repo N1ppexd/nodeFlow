@@ -1,28 +1,24 @@
 import type { Editor } from './editor';
 import { bindInteraction } from './interaction';
-import type { Renderer } from './renderer';
+import { CanvasPainter } from './paint';
 
 export interface GraphView<E extends Editor = Editor> {
   editor: E;
   destroy(): void;
 }
 
-/** Wires an editor and renderer to a canvas: input handling, resizing and the frame loop. */
-export function mountView<E extends Editor>(
-  canvas: HTMLCanvasElement,
-  editor: E,
-  renderer: Renderer,
-  onFrame?: () => void,
-): GraphView<E> {
+/** Wires an editor to a browser canvas: input handling, resizing and the frame loop (tick, then paint the editor's scene). */
+export function mountView<E extends Editor>(canvas: HTMLCanvasElement, editor: E, onFrame?: () => void): GraphView<E> {
   const unbind = bindInteraction(canvas, editor);
-  const observer = new ResizeObserver(() => renderer.resize());
+  const painter = new CanvasPainter(canvas, editor.viewport);
+  const observer = new ResizeObserver(() => painter.resize());
   observer.observe(canvas);
 
   let raf = 0;
   const frame = () => {
     editor.tick(performance.now());
     onFrame?.();
-    renderer.draw(editor);
+    painter.paint(editor.scene());
     raf = requestAnimationFrame(frame);
   };
   frame();

@@ -95,7 +95,7 @@ Touch screens: drag to move nodes or pan, pinch with two fingers to zoom, double
 src/
   index.ts              everything; common.ts is the API shared by both flavours
   core/                 no DOM: types, graph model, text format, viewport
-  canvas/               shared editor base class, gesture recognition, renderer base class, browser input adapter, mount helper
+  canvas/               shared editor base class, gesture recognition, scene builder, canvas painter, browser input adapter, mount helper
   graph/                physics simulation, circle nodes, ForceEditor, NodeGraph (React)
   flowchart/            layered layout, box/diamond shapes, validation, FlowEditor, FlowChart (React)
   react/shared.tsx      hook and handle shared by the React components

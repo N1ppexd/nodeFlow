@@ -1,4 +1,6 @@
 import { Editor, type Point } from '../canvas/editor';
+import type { DrawCommand } from '../canvas/scene';
+import { flowNodes, linkHandles, runPathLink } from './scene';
 import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types';
 import { layeredLayout, type FlowDirection } from './layout';
 import { FlowRouter } from './router';
@@ -20,6 +22,10 @@ export class FlowEditor extends Editor {
 
   /** Active run, or null. Any edit or reload ends it; moving nodes or links doesn't. */
   runner: FlowRunner | null = null;
+  /** State of the active run as of its last move (null when no run is active); what the run highlighting shows. */
+  get runState(): RunState | null { return this.lastRun; }
+  private lastRun: RunState | null = null;
+  protected override readonly screenSizedScene = false;
   private runListeners = new Set<(state: RunState) => void>();
   private readonly router: FlowRouter;
 
@@ -107,6 +113,7 @@ export class FlowEditor extends Editor {
   }
 
   private runNotify(state: RunState): RunState {
+    this.lastRun = this.runner ? state : null;
     this.runListeners.forEach(fn => fn(state));
     return state;
   }
@@ -180,6 +187,26 @@ export class FlowEditor extends Editor {
     if (!this.router.reset(link)) return;
     this.emitSelection();
     this.commit('layout');
+  }
+
+  protected override sceneLinkText(l: GraphLink): string {
+    return l.label ?? '';
+  }
+
+  protected override sceneAfterLink(out: DrawCommand[], l: GraphLink, index: number): void {
+    runPathLink(out, this, this.lastRun, l, index);
+  }
+
+  protected override sceneNodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void {
+    flowNodes(out, this, focus, near, this.lastRun, this.flagged);
+  }
+
+  /** The selected link's endpoint handles, where gestures grab them; hidden while read-only. */
+  protected override sceneOverlay(out: DrawCommand[]): void {
+    const link = this.selectedEdge;
+    if (!link || this.readOnly) return;
+    const handles = [this.router.endpointHandle(link, true), this.router.endpointHandle(link, false)];
+    linkHandles(out, this.graph.links.indexOf(link), handles, this.viewport.k);
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {

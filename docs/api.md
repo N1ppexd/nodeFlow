@@ -102,7 +102,18 @@ editor.tick(now);           // every frame: fires long presses
 editor.setTool('link');     // same as the tool prop
 ```
 
-`x`/`y` are view pixels from the canvas' top-left corner, `time` is in ms on one steady clock. Taps move less than 4px (mouse) or 10px (touch); double taps fall within 300ms and 20px; a touch held 500ms opens the context menu; two fingers pinch-zoom and pan. `editor.cursor` reports the cursor to show.
+`x`/`y` are view pixels from the canvas' top-left corner, `time` is in ms on one steady clock.
+
+**Drawing elsewhere.** The editor describes every frame as a `Scene` that is independent of the browser; `mountView` paints it on a canvas with `paintScene`. To draw somewhere else (a native canvas, an SVG, a test), call `editor.scene()` each frame and paint its `commands` in order:
+
+| `type` | Fields | Paint |
+|---|---|---|
+| `rect` | `x, y, w, h, radius?` | rectangle, rounded when `radius` is set |
+| `circle` | `x, y, r` | circle |
+| `poly` | `points, closed?` | polyline, closed into a polygon when `closed` |
+| `text` | `x, y, text, size, baseline` | text centred on `x`, `size` px system-ui, `baseline` `'middle'` or `'alphabetic'` |
+
+Coordinates and sizes are in world units: apply `editor.viewport` (`screen = world * k + (x, y)`). Every command may carry `fill` (paint first), `stroke` with `lineWidth`, `dash` and `alpha`. Each one is also tagged with what it shows: `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`) and `node` (id) or `link` (index in the graph's links), which is handy for tests and for hit areas of your own. Text widths come from a canvas by default; without a DOM, call `setTextMeasurer((text, size) => width)` before mounting. Taps move less than 4px (mouse) or 10px (touch); double taps fall within 300ms and 20px; a touch held 500ms opens the context menu; two fingers pinch-zoom and pan. `editor.cursor` reports the cursor to show.
 
 To use it from another local project before publishing: `npm run build`, then `npm link` here and `npm link nodeflow` there (or `npm i ../path/to/this/repo`).
 
