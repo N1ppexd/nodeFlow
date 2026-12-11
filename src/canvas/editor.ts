@@ -300,6 +300,12 @@ export abstract class Editor {
   }
 
   /** Changes a node's title, kind or data. Fields left out of the patch are unchanged. */
+  /** The colour node `id` is drawn in right now (theme, kind, group and appearance settings applied), or null if there is no such node. */
+  nodeColor(id: NodeId): string | null {
+    const node = this.graph.nodes.find(n => n.id === id);
+    return node ? this.colorOf(node) : null;
+  }
+
   updateNode(id: NodeId, patch: NodePatch): void {
     const node = this.graph.nodes.find(n => n.id === id);
     if (this.readOnly || !node) return;
@@ -465,6 +471,8 @@ export abstract class Editor {
   protected sceneLinkText(l: GraphLink): string { return l.weight === undefined ? '' : String(l.weight); }
   /** Drawn right after each link. */
   protected sceneAfterLink(_out: DrawCommand[], _l: GraphLink, _index: number): void {}
+  /** The colour a node is drawn in, by this flavour's rule and the current theme. */
+  protected abstract colorOf(n: GraphNode): string;
   /** The nodes; `focus` is the hovered or selected node and `near` its neighbours (others are dimmed). */
   protected abstract sceneNodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void;
   /** Drawn on top of everything else. */

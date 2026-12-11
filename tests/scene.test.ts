@@ -153,4 +153,23 @@ function nodeGraph(): ForceEditor {
   assert(find(graph, 'node').every(c => c.fill === '#123456'), 'A custom palette should colour every node');
 }
 
+// nodeColor reports the colour the scene draws, by each component's own rule
+{
+  const flow = flowchart();
+  const fill = (e: Editor, id: string) => find(e, 'node', { node: id })[0].fill;
+  assert(flow.nodeColor('A') === DARK_THEME.kinds.start && flow.nodeColor('A') === fill(flow, 'A'), 'Flowchart kind colour differs from the scene');
+  assert(flow.nodeColor('B') === fill(flow, 'B'), 'Flowchart palette colour differs from the scene');
+  flow.theme = LIGHT_THEME;
+  assert(flow.nodeColor('A') === LIGHT_THEME.kinds.start, 'nodeColor should follow a theme change');
+  assert(flow.nodeColor('missing') === null, 'An unknown id should give null');
+
+  // The node graph ignores kinds, so a "start" node there still takes the palette colour
+  const graph = new ForceEditor();
+  graph.setPhysics(false);
+  graph.loadGraph({ nodes: [{ id: 's', kind: 'start', group: 2, x: 0, y: 0 }], links: [] });
+  assert(graph.nodeColor('s') === DARK_THEME.palette[2] && graph.nodeColor('s') === fill(graph, 's'), 'Node graph colour differs from the scene');
+  graph.look = { ...graph.look, color: '#abcdef', style: 'outline' };
+  assert(graph.nodeColor('s') === '#abcdef' && find(graph, 'node', { node: 's' })[0].stroke === '#abcdef', 'nodeColor should follow the nodeColor look');
+}
+
 console.log('scene tests passed');

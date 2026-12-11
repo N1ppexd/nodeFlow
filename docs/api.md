@@ -102,6 +102,7 @@ Both components:
 | `toggleDirected()` | Turns the arrow on the selected link on or off. |
 | `reverseSelectedEdge()` | Flips the selected link (and makes it directed). |
 | `fitView()` | Zooms and pans so the whole graph is visible. |
+| `nodeColor(id)` | The colour the node is drawn in right now, or `null` if there is no such node. `FlowChart`: the theme's colour for its kind, otherwise the palette colour for its group. `NodeGraph`: the `nodeColor` prop if set, otherwise the palette colour for its group (kinds don't change it). |
 
 `NodeGraph` adds:
 
@@ -281,6 +282,8 @@ const paper: Theme = { ...LIGHT_THEME, background: '#fffdf6', palette: ['#355070
 | `kinds` | Flowchart node colours by kind (`start`, `end`, `decision`, `io`); other kinds use `palette`. |
 
 Without React, set `editor.theme` to a `Theme` object; the next frame uses it.
+
+To find the colour a node is drawn in (for a legend, say), call `nodeColor(id)` on the ref handle or the editor. It applies the theme, the node's kind and group, and `NodeGraph`'s `nodeColor` prop the same way the canvas does.
 
 ### Drawing elsewhere
 

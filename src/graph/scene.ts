@@ -1,8 +1,13 @@
 import type { GraphNode } from '../core/types.js';
 import { nodeWeight, type DrawCommand } from '../canvas/scene.js';
 import type { ForceEditor } from './editor.js';
-import { LABEL_FONT_SIZE, LABEL_LINE_HEIGHT, labelFitsCircle, nodeOutline, wrapLabel } from './shape.js';
+import { LABEL_FONT_SIZE, LABEL_LINE_HEIGHT, labelFitsCircle, nodeOutline, wrapLabel, type NodeLook } from './shape.js';
+import type { Theme } from '../canvas/theme.js';
 import { ROOT_KIND } from './tree.js';
+
+/** A node graph node's colour: the `nodeColor` look if set, otherwise the theme palette by group. Kinds don't change it. */
+export const forceNodeColor = (n: GraphNode, look: NodeLook, theme: Theme): string =>
+  look.color ?? theme.palette[n.group % theme.palette.length];
 
 /** Node graph nodes: silhouette by `look`, pinned/selected ring, dashed root ring, title inside or above, weight below. */
 export function forceNodes(out: DrawCommand[], editor: ForceEditor, focus: GraphNode | null, near: Set<GraphNode>): void {
@@ -12,7 +17,7 @@ export function forceNodes(out: DrawCommand[], editor: ForceEditor, focus: Graph
   const rs = look.radiusScale ?? 1, showLabels = look.labels ?? true;
   for (const n of graph.nodes) {
     const alpha = focus && !near.has(n) ? .25 : 1;
-    const color = look.color ?? theme.palette[n.group % theme.palette.length];
+    const color = forceNodeColor(n, look, theme);
     const tag = { node: n.id, alpha };
     out.push({ ...nodeOutline(n, look), role: 'node', ...tag, ...(filled ? { fill: color } : { stroke: color, lineWidth: 2 / k }) });
     if (n.pinned || n === selected) {

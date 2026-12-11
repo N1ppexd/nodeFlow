@@ -72,6 +72,8 @@ export interface GraphHandle {
   reverseSelectedEdge(): void;
   /** Zooms and pans so the whole graph is visible. */
   fitView(): void;
+  /** The colour node `id` is drawn in right now (theme, kind, group, `nodeColor` prop), or null if there is no such node. */
+  nodeColor(id: NodeId): string | null;
 }
 
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
@@ -160,6 +162,7 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     toggleDirected: () => editor().toggleDirected(),
     reverseSelectedEdge: () => editor().reverseSelectedEdge(),
     fitView: () => editor().fitView(),
+    nodeColor: id => editor().nodeColor(id),
   };
 }
 

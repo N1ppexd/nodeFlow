@@ -1,6 +1,7 @@
 import type { Point } from '../canvas/editor.js';
 import { HANDLE } from '../canvas/gesture.js';
 import { linkPath, type DrawCommand } from '../canvas/scene.js';
+import type { Theme } from '../canvas/theme.js';
 import type { GraphLink, GraphNode, NodeId } from '../core/types.js';
 import type { FlowEditor } from './editor.js';
 import type { RunState } from './run.js';
@@ -13,6 +14,10 @@ export function runPathLink(out: DrawCommand[], editor: FlowEditor, run: RunStat
   out.push({ type: 'poly', role: 'run-path', link: index, stroke: editor.theme.visited, lineWidth: 3, points: linkPath(editor, l) });
 }
 
+/** A flowchart node's colour: the theme's colour for its kind, otherwise the theme palette by group. */
+export const flowNodeColor = (n: GraphNode, theme: Theme): string =>
+  theme.kinds[n.kind ?? ''] ?? theme.palette[n.group % theme.palette.length];
+
 /** Flowchart nodes: shape and colour by kind, then rings for selection, validation flags and the run, the title and a dot for nodes with data. */
 export function flowNodes(
   out: DrawCommand[], editor: FlowEditor, focus: GraphNode | null, near: Set<GraphNode>, run: RunState | null, flagged: Set<NodeId>,
@@ -23,7 +28,7 @@ export function flowNodes(
     const { w, h } = shape.size(n);
     const tag = { node: n.id, alpha: focus && !near.has(n) ? .25 : 1 };
     const outline = flowOutline(n, w, h);
-    out.push({ ...outline, role: 'node', ...tag, fill: theme.kinds[n.kind ?? ''] ?? theme.palette[n.group % theme.palette.length] });
+    out.push({ ...outline, role: 'node', ...tag, fill: flowNodeColor(n, theme) });
     if (n === selected) out.push({ ...outline, role: 'node-ring', ...tag, stroke: theme.highlight, lineWidth: 2 });
     if (flagged.has(n.id)) out.push({ ...outline, role: 'node-ring', ...tag, stroke: theme.flagged, lineWidth: 3, dash: [6, 4] });
     if (run && visited.has(n.id)) {

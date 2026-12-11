@@ -1,6 +1,6 @@
 import { Editor } from '../canvas/editor.js';
 import type { DrawCommand } from '../canvas/scene.js';
-import { forceNodes } from './scene.js';
+import { forceNodeColor, forceNodes } from './scene.js';
 import type { GraphData, GraphNode, NodeId } from '../core/types.js';
 import { DEFAULT_LOOK, shapeFor, type NodeLook } from './shape.js';
 import { Simulation, type Forces } from './simulation.js';
@@ -110,6 +110,8 @@ export class ForceEditor extends Editor {
     node.pinned = !node.pinned;
     this.commit('layout');
   }
+
+  protected override colorOf(n: GraphNode): string { return forceNodeColor(n, this.look, this.theme); }
 
   protected override sceneNodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void {
     forceNodes(out, this, focus, near);
