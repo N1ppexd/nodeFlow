@@ -42,7 +42,7 @@ Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and 
 npm install @n1ppe/nodeflow react react-dom
 ```
 
-React is a required peer dependency.
+React is a required peer dependency, except for `@n1ppe/nodeflow/ai` (the AI prompt and parser on their own, e.g. for a server).
 
 ## Usage
 
@@ -53,7 +53,7 @@ Each flavour is one React component. Pass it the graph data and it draws an edit
 <FlowChart data={chart} />   // flowchart, laid out top to bottom
 ```
 
-The data is `{ nodes, links }`: write it as an object, or let `parseText` build it from a few lines of text, as in the examples below. Either component fills its parent, so give the parent a height.
+The data is `{ nodes, links }`: write it as an object, or let `parseText` build it from a few lines of text, as in the examples below. Either component fills its parent, so give the parent a height. Both are dark by default; pass `theme="light"` or a theme of your own (see [Themes](docs/api.md#themes)).
 
 ### Node graph
 

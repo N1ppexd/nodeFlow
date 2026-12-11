@@ -76,5 +76,5 @@ export const NodeGraph = forwardRef<NodeGraphHandle, NodeGraphProps>(function No
     return { ...graphHandle(editor), arrange: layout => editor().arrange(layout), setRoot: id => editor().setRoot(id) };
   }, [viewRef]);
 
-  return <GraphCanvas canvasRef={canvasRef} className={className} style={style} />;
+  return <GraphCanvas canvasRef={canvasRef} className={className} style={style} theme={props.theme} />;
 });

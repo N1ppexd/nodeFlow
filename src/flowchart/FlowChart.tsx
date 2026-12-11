@@ -64,5 +64,5 @@ export const FlowChart = forwardRef<FlowChartHandle, FlowChartProps>(function Fl
     };
   }, [viewRef]);
 
-  return <GraphCanvas canvasRef={canvasRef} className={className} style={style} />;
+  return <GraphCanvas canvasRef={canvasRef} className={className} style={style} theme={props.theme} />;
 });

@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { cleanAIText, loadFromAIText, type GraphHandle } from '../../src';
-import type { Mode } from '../tabs';
+import { AI_GRAPH_TYPE, type Mode } from '../tabs';
 import { Section } from './ui';
 
 const STORAGE_KEY = 'nodeflow.backendUrl';
-const BACKEND_MODE: Record<Mode, string> = { force: 'graph', flowchart: 'flowchart', mindmap: 'mindmap' };
-
 const readUrl = () => {
   try { return localStorage.getItem(STORAGE_KEY) ?? ''; } catch { return ''; }
 };
@@ -31,7 +29,7 @@ export function AiPanel({ mode, api }: { mode: Mode; api: () => GraphHandle | nu
       const res = await fetch(`${base}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, mode: BACKEND_MODE[mode] }),
+        body: JSON.stringify({ prompt, mode: AI_GRAPH_TYPE[mode] }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `Backend returned ${res.status}`);

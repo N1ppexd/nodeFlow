@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { GRAPH_FORMAT_PROMPT, randomGraphData, type GraphData, type GraphHandle } from '../../src';
+import { graphFormatPrompt, randomGraphData, type GraphData, type GraphHandle } from '../../src';
 import { DEFAULT_COUNT, MINDMAP_EXAMPLE, NPC_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
 import { GRAPH_EXAMPLES } from '../graph_examples';
-import type { Mode } from '../tabs';
+import { AI_GRAPH_TYPE, type Mode } from '../tabs';
 import { DEFINITION_FORMATS, canImport, exportGraph, importGraph, type DefinitionFormat } from '../formats';
 import type { DataPreview } from './JsonPanel';
 import { Section, Switch } from './ui';
@@ -11,17 +11,11 @@ const attempt = (fn: () => void, what: string) => {
   try { fn(); } catch (err) { alert(`${what}: ${(err as Error).message}`); }
 };
 
-const AI_MODE_INSTRUCTIONS: Record<Mode, string> = {
-  force: 'Create a node graph, not necessarily a flowchart. Apply flowchart-specific rules only if the requested graph is a flowchart.',
-  flowchart: 'Create a flowchart. Follow the flowchart-specific rules above.',
-  mindmap: 'Create a mind map, not a flowchart. The central node must have kind root (use "Central :: root"); this is an exception to the kinds listed above. Connect all other nodes as a tree using undirected links (-). Do not apply flowchart-specific rules.',
-};
-
 export function OptionsPanel({ popupOn, setPopupOn, directed, setDirected }: {
   popupOn: boolean; setPopupOn: (v: boolean) => void; directed: boolean; setDirected: (v: boolean) => void;
 }) {
   return (
-    <Section title="Options">
+    <Section title="Options" open={false}>
       <Switch checked={popupOn} onChange={setPopupOn}>Show data popup on click</Switch>
       <Switch checked={directed} onChange={setDirected}>New edges have arrows</Switch>
     </Section>
@@ -76,11 +70,7 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
   const expandedInput = useRef<HTMLTextAreaElement>(null);
 
   const copyPrompt = async () => {
-
-    const propmtAddition = 'The example above is a flowchart example; adapt the output to the requested graph type.' +
-                            '\nWait for my graph description before generating the graph.';
-
-    const prompt = `${GRAPH_FORMAT_PROMPT}\n\n${AI_MODE_INSTRUCTIONS[mode]}\n${propmtAddition}`;
+    const prompt = `${graphFormatPrompt(AI_GRAPH_TYPE[mode])}\n\nWait for my graph description before generating the graph.`;
     try {
       await navigator.clipboard.writeText(prompt);
       setCopyStatus(

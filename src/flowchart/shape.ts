@@ -9,11 +9,11 @@ export const FLOW_FONT_SIZE = 13;
 export type FlowShape = 'process' | 'terminator' | 'decision' | 'io';
 
 /** Node kinds the flowchart knows how to draw. Any other kind is drawn as a plain process box. */
-export const FLOW_KINDS: Record<string, { shape: FlowShape; color: string }> = {
-  start: { shape: 'terminator', color: '#7be08c' },
-  end: { shape: 'terminator', color: '#ff7a7a' },
-  decision: { shape: 'decision', color: '#ffd166' },
-  io: { shape: 'io', color: '#c792ea' },
+export const FLOW_KINDS: Record<string, { shape: FlowShape }> = {
+  start: { shape: 'terminator' },
+  end: { shape: 'terminator' },
+  decision: { shape: 'decision' },
+  io: { shape: 'io' },
 };
 
 const LINE_HEIGHT = 16;

@@ -27,7 +27,7 @@ try {
     '--strict', '--skipLibCheck', '--rootDir', '.', '--outDir', out], { cwd: root, stdio: 'inherit' });
   for (const t of tests) {
     try {
-      execFileSync(process.execPath, [join(out, 'tests', t.replace(/\.ts$/, '.js'))], { stdio: 'inherit' });
+      execFileSync(process.execPath, [join(out, 'tests', t.replace(/\.ts$/, '.js'))], { cwd: root, stdio: 'inherit' });
     } catch {
       failed++;
       console.error(`FAILED: ${t}`);

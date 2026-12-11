@@ -4,7 +4,7 @@ import {
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
   type NodeData, type NodeId, type Selection, type ContextMenuInfo, type LinkStyle, type CommitKind,
 } from '../src';
-import { TABS, tabLabel, type Mode } from './tabs';
+import { type Mode } from './tabs';
 import { DEFAULT_COUNT, newMindMap } from './examples';
 import { arrangeOnLoad } from './graphApi';
 import { useNodeAppearance } from './nodeAppearance';
@@ -13,11 +13,7 @@ import { ContextMenu } from './components/ContextMenu';
 import { NodePopup } from './components/NodePopup';
 import { JsonPanel, type DataPreview } from './components/JsonPanel';
 import { exportGraph, type DataFormat } from './formats';
-import { RunPanel } from './components/RunPanel';
-import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './components/LayoutPanel';
-import { SelectedPanel } from './components/SelectedPanel';
-import { DataPanel, GeneratePanel, OptionsPanel } from './components/DataPanels';
-import { AiPanel } from './components/AiPanel';
+import { Inspector } from './components/Inspector';
 
 const NO_SELECTION: Selection = { node: null, link: null, nodes: [] };
 
@@ -41,9 +37,11 @@ export function App() {
   const forceNodes = useNodeAppearance('circle');
   const mindNodes = useNodeAppearance('rounded');
   const [linkStyle, setLinkStyle] = useState<LinkStyle>({});
+  const [lightTheme, setLightTheme] = useState(false);
   const [grid, setGrid] = useState(10);
   const [flowMaxWidth, setFlowMaxWidth] = useState(200);
-  const [directed, setDirected] = useState(true);
+  // "New edges have arrows", remembered per tab: on for flowcharts, off for the node graph and mind map
+  const [directedBy, setDirectedBy] = useState<Record<Mode, boolean>>({ force: false, flowchart: true, mindmap: false });
 
   // State reported back by the graph components' callbacks
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -65,6 +63,8 @@ export function App() {
     return h && arrangeOnLoad(h);
   };
 
+  const directed = directedBy[mode];
+  const setDirected = (on: boolean) => setDirectedBy(d => ({ ...d, [mode]: on }));
   const data = { force: forceData, flowchart: flowData, mindmap: mindData }[mode];
   const setData = { force: setForceData, flowchart: setFlowData, mindmap: setMindData }[mode];
   const stringify = () => exportGraph('json', api()?.getData() ?? { nodes: [], links: [] });
@@ -95,6 +95,7 @@ export function App() {
   const shared = {
     data,
     linkStyle,
+    theme: lightTheme ? 'light' as const : 'dark' as const,
     onChange: (d: GraphData, { kind }: { kind: CommitKind }) => {
       // Moving nodes keeps the edit count and the validation results; the data preview follows every change
       if (kind === 'edit') {
@@ -112,6 +113,8 @@ export function App() {
     onContextMenu: (info: ContextMenuInfo) => { setPopup(null); setMenu(info); },
   };
 
+
+
   // NodeGraph takes `forces`, `physics` and `directed`; FlowChart takes `grid`, `nodeMaxWidth`, `directed` and run callbacks.
   const views: Record<Mode, ReactNode> = {
     force: <NodeGraph ref={force} {...shared} forces={forces} physics={physics} {...forceNodes.props} directed={directed} />,
@@ -119,45 +122,27 @@ export function App() {
       <FlowChart ref={flow} {...shared} grid={grid} nodeMaxWidth={flowMaxWidth} directed={directed}
         onRunChange={s => setRun(s.status === 'idle' ? null : s)} />
     ),
-    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot {...mindNodes.props} directed={false} />,
+    mindmap: <NodeGraph ref={mind} {...shared} physics={false} requireRoot {...mindNodes.props} directed={directed} />,
   };
 
-  const status = selection.link
-    ? `Edge ${selection.link.source} ${selection.link.directed ? '→' : '-'} ${selection.link.target}`
-    : selection.node ? `Node ${selection.node.label}` : 'Nothing selected';
+
+
 
   return (
     <>
+      <TopBar mode={mode} onSwitch={switchMode} light={lightTheme} setLight={setLightTheme} />
+
       {views[mode]}
-      <TopBar mode={mode} onSwitch={switchMode} />
 
-      <aside className="panel">
-        <header className="panel__header">
-          <h1 className="panel__title">{tabLabel(mode)}</h1>
-          <span className="chip">{edits} edits</span>
-        </header>
-
-        <div className="panel__scroll">
-          {mode === 'force' && <ForceLayoutPanel force={force} forces={forces} setForces={setForces} physics={physics} setPhysics={setPhysics} />}
-          {mode === 'force' && <NodeStylePanel appearance={forceNodes.appearance} update={forceNodes.update} />}
-          {mode === 'mindmap' && <NodeStylePanel appearance={mindNodes.appearance} update={mindNodes.update} />}
-          {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} maxWidth={flowMaxWidth} setMaxWidth={setFlowMaxWidth} issues={issues} setIssues={setIssues} />}
-          {mode === 'mindmap' && <MindMapPanel mind={mind} reset={() => setMindData(newMindMap())} />}
-          <LinkStylePanel style={linkStyle} setStyle={setLinkStyle} />
-          {mode === 'flowchart' && <RunPanel flow={flow} run={run} />}
-          {(selection.node || selection.link) && <SelectedPanel mode={mode} api={api()} selection={selection} />}
-          {mode !== 'mindmap' && (
-            <OptionsPanel popupOn={popupOn} setPopupOn={on => { setPopupOn(on); setPopup(null); }} directed={directed} setDirected={setDirected} />
-          )}
-          <GeneratePanel mode={mode} api={api} setData={setData} />
-          <AiPanel mode={mode} api={api} />
-          <DataPanel mode={mode} api={api} json={json} setJson={setJson} stringify={stringify} render={() => render()} />
-        </div>
-
-        <footer className="panel__footer">
-          <span className="panel__status">{status}</span>
-        </footer>
-      </aside>
+      <Inspector
+        mode={mode} edits={edits} selection={selection} api={api} refs={{ force, flow, mind }}
+        setData={setData} resetMindMap={() => setMindData(newMindMap())}
+        forces={[forces, setForces]} physics={[physics, setPhysics]} forceNodes={forceNodes} mindNodes={mindNodes}
+        grid={[grid, setGrid]} flowMaxWidth={[flowMaxWidth, setFlowMaxWidth]} linkStyle={[linkStyle, setLinkStyle]}
+        directed={[directed, setDirected]} issues={[issues, setIssues]} run={run}
+        popupOn={[popupOn, on => { setPopupOn(on); setPopup(null); }]}
+        json={json} setJson={setJson} stringify={stringify} render={() => render()}
+      />
 
       {menu && <ContextMenu info={menu} mode={mode} api={api()} selection={selection} onClose={() => setMenu(null)} />}
       {popupOn && popup && selection.node?.id === popup.id && (
