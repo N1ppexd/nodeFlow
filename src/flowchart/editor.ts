@@ -206,7 +206,7 @@ export class FlowEditor extends Editor {
     const link = this.selectedEdge;
     if (!link || this.readOnly) return;
     const handles = [this.router.endpointHandle(link, true), this.router.endpointHandle(link, false)];
-    linkHandles(out, this.graph.links.indexOf(link), handles, this.viewport.k);
+    linkHandles(out, this, this.graph.links.indexOf(link), handles);
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {

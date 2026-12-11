@@ -6,11 +6,13 @@ export type {
 export type { GraphView } from './canvas/view.js';
 export { paintScene } from './canvas/paint.js';
 export type { DrawCommand, DrawStyle, DrawTag, Scene, SceneRole } from './canvas/scene.js';
+export { DARK_THEME, LIGHT_THEME } from './canvas/theme.js';
+export type { Theme, ThemeOption } from './canvas/theme.js';
 export { setTextMeasurer } from './core/text.js';
 export type { TextMeasurer } from './core/text.js';
 export { randomGraphData } from './core/graph.js';
-export { GRAPH_FORMAT_PROMPT, cleanAIText, loadFromAIText } from './core/ai.js';
-export type { AIGraphResult } from './core/ai.js';
+export { GRAPH_FORMAT_PROMPT, cleanAIText, graphFormatPrompt, loadFromAIText } from './core/ai.js';
+export type { AIGraphResult, AIGraphType } from './core/ai.js';
 export { graphToText, parseDefinition, parseText } from './core/format.js';
 export { graphToMermaid } from './core/mermaid.js';
 export { graphToDot } from './core/dot.js';

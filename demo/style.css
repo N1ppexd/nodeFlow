@@ -56,7 +56,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--surface);
 }
 .tabs button { padding: 5px 16px; }
-.help-toggle { position: fixed; top: 12px; right: 12px; z-index: 12; box-shadow: 0 10px 30px #0008; }
+.top-actions { position: fixed; top: 12px; right: 12px; z-index: 12; display: flex; gap: 8px; align-items: center; }
+.top-actions > * { box-shadow: 0 10px 30px #0008; }
 .help-toggle.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .help {
   position: fixed;

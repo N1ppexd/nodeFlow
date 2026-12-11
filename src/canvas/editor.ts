@@ -3,6 +3,7 @@ import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId
 import { Viewport } from '../core/viewport.js';
 import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture.js';
 import { buildScene, type DrawCommand, type Scene } from './scene.js';
+import { DARK_THEME, type Theme } from './theme.js';
 
 export type { Cursor, GestureOverrides, PointerInput, PointerType, Tool } from './gesture.js';
 
@@ -81,6 +82,8 @@ export abstract class Editor {
   defaultDirected = false;
   /** Appearance of links; the renderer reads it every frame. */
   linkStyle: LinkStyle = {};
+  /** Colours of everything drawn; the renderer reads it every frame. */
+  theme: Theme = DARK_THEME;
   /** Asks for a line of text; return null to cancel. Replace to use your own dialog. */
   promptText: (message: string, current: string) => string | null = (message, current) => window.prompt(message, current);
 

@@ -4,6 +4,7 @@ import { HANDLE } from '../src/canvas/gesture';
 import type { Editor } from '../src/canvas/editor';
 import type { DrawCommand, SceneRole } from '../src/canvas/scene';
 import { setTextMeasurer } from '../src/core/text';
+import { DARK_THEME, LIGHT_THEME, resolveTheme } from '../src/canvas/theme';
 
 setTextMeasurer(() => 30);
 
@@ -137,6 +138,19 @@ function nodeGraph(): ForceEditor {
   const band = find(editor, 'rubber-band');
   assert(band.length === 1 && band[0].type === 'poly' && band[0].points[1].x === 40, 'The link being drawn is missing');
   editor.pointerUp(mouse(40, 60));
+}
+
+// Themes: dark by default, the light theme or a custom one recolours both flavours
+{
+  assert(resolveTheme(undefined) === DARK_THEME && resolveTheme('light') === LIGHT_THEME, 'Theme names resolve wrongly');
+  const flow = flowchart();
+  assert(find(flow, 'node', { node: 'A' })[0].fill === DARK_THEME.kinds.start, 'Start node should use the dark kind colour');
+  flow.theme = LIGHT_THEME;
+  assert(find(flow, 'node', { node: 'A' })[0].fill === LIGHT_THEME.kinds.start, 'Start node should follow the light theme');
+  assert(find(flow, 'label', { node: 'A' }).every(c => c.fill === LIGHT_THEME.nodeText), 'Flowchart titles should use nodeText');
+  const graph = nodeGraph();
+  graph.theme = { ...LIGHT_THEME, palette: ['#123456'] };
+  assert(find(graph, 'node').every(c => c.fill === '#123456'), 'A custom palette should colour every node');
 }
 
 console.log('scene tests passed');
