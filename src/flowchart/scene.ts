@@ -16,7 +16,9 @@ export function runPathLink(out: DrawCommand[], editor: FlowEditor, run: RunStat
 
 /** A flowchart node's colour: the theme's colour for its kind, otherwise the theme palette by group. */
 export const flowNodeColor = (n: GraphNode, theme: Theme): string =>
-  theme.kinds[n.kind ?? ''] ?? theme.palette[n.group % theme.palette.length];
+  // Own keys only: a kind such as `constructor` must not pick up an Object.prototype member.
+  (n.kind !== undefined && Object.prototype.hasOwnProperty.call(theme.kinds, n.kind) ? theme.kinds[n.kind] : undefined)
+  ?? theme.palette[n.group % theme.palette.length];
 
 /** Flowchart nodes: shape and colour by kind, then rings for selection, validation flags and the run, the title and a dot for nodes with data. */
 export function flowNodes(

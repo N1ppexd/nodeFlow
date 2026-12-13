@@ -163,6 +163,14 @@ function nodeGraph(): ForceEditor {
   assert(flow.nodeColor('A') === LIGHT_THEME.kinds.start, 'nodeColor should follow a theme change');
   assert(flow.nodeColor('missing') === null, 'An unknown id should give null');
 
+  // A kind named like an Object.prototype member is just an unknown kind: palette colour, a string
+  const odd = new FlowEditor();
+  odd.loadGraph({ nodes: ['constructor', 'toString', '__proto__'].map((kind, i) => ({ id: kind, kind, group: i, x: i * 200, y: 0 })), links: [] });
+  for (const [i, id] of ['constructor', 'toString', '__proto__'].entries()) {
+    const color = odd.nodeColor(id);
+    assert(color === DARK_THEME.palette[i % DARK_THEME.palette.length] && color === fill(odd, id), `Kind "${id}" should take the palette colour, got ${String(color)}`);
+  }
+
   // The node graph ignores kinds, so a "start" node there still takes the palette colour
   const graph = new ForceEditor();
   graph.setPhysics(false);
