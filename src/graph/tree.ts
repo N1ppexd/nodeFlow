@@ -1,11 +1,10 @@
 import type { Graph } from '../core/graph.js';
-import type { GraphNode } from '../core/types.js';
+import { ROOT_KIND, type GraphNode } from '../core/types.js';
 
 const GAP_X = 70;
 const GAP_Y = 90;
 
-/** Node `kind` that marks the root `treeLayout` starts from. */
-export const ROOT_KIND = 'root';
+export { ROOT_KIND };
 
 /** Spanning forest used by the tree layout: the roots in layout order and each node's children. */
 function spanningForest(graph: Graph): { roots: GraphNode[]; children: Map<GraphNode, GraphNode[]> } {

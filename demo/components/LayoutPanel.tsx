@@ -20,7 +20,7 @@ export function NodeStylePanel({ appearance, update }: { appearance: NodeAppeara
   const setMaxWidth = (maxWidth: number) => update({ maxWidth });
   const setLabels = (labels: boolean) => update({ labels });
   return (
-    <Section title="Node style">
+    <Section title="Node style" open={false}>
       <Choice value={shape} options={['circle', 'box', 'rounded']} onChange={setShape} />
       <Choice value={style} options={['filled', 'outline']} onChange={setStyle} />
       {shape === 'circle' && <Slider label="Radius ×" value={radius} min={0.5} max={4} step={0.1} format={v => v.toFixed(1)} onChange={setRadius} />}
@@ -36,7 +36,7 @@ export function NodeStylePanel({ appearance, update }: { appearance: NodeAppeara
 export function LinkStylePanel({ style, setStyle }: { style: LinkStyle; setStyle: (s: LinkStyle) => void }) {
   const set = (patch: Partial<LinkStyle>) => setStyle({ ...style, ...patch });
   return (
-    <Section title="Link style">
+    <Section title="Link style" open={false}>
       <Slider label="Thickness" value={style.width ?? 1} min={0.5} max={6} step={0.5} format={v => v.toFixed(1)} onChange={width => set({ width })} />
       <Switch checked={style.color !== undefined} onChange={on => set({ color: on ? '#8fb4ff' : undefined })}>Custom colour</Switch>
       {style.color !== undefined && <input type="color" className="color-input" value={style.color} onChange={e => set({ color: e.target.value })} />}
@@ -52,7 +52,7 @@ export function ForceLayoutPanel({ force, forces, setForces, physics, setPhysics
 }) {
   const set = (key: keyof Forces) => (v: number) => setForces({ ...forces, [key]: v });
   return (
-    <Section title="Physics">
+    <Section title="Physics" open={false}>
       <Switch checked={physics} onChange={setPhysics}>Physics enabled</Switch>
       {physics && (
         <>
@@ -78,7 +78,7 @@ export function ForceLayoutPanel({ force, forces, setForces, physics, setPhysics
 // Mind map = NodeGraph with physics off; the tree layout fans branches out from the root
 export function MindMapPanel({ mind, reset }: { mind: { current: NodeGraphHandle | null }; reset: () => void }) {
   return (
-    <Section title="Layout">
+    <Section title="Layout" open={false}>
       <p className="hint-text">Right-click a node to add a child. The root can't be deleted.</p>
       <div className="grid-2">
         <button className="btn" onClick={() => mind.current?.arrange('tree')}>Arrange tree</button>
@@ -97,7 +97,7 @@ export function FlowLayoutPanel({ flow, grid, setGrid, maxWidth, setMaxWidth, is
   issues: FlowIssue[] | null; setIssues: (i: FlowIssue[] | null) => void;
 }) {
   return (
-    <Section title="Layout">
+    <Section title="Layout" open={false}>
       <p className="hint-text">Drag a link segment to adjust it, or select a link and drag an endpoint handle to change its attachment side. Manual routes follow connected nodes. Press U or arrange to reset routes.</p>
       <div className="grid-2">
         <button className="btn" onClick={() => flow.current?.autoLayout('TB')}>Arrange ↓</button>

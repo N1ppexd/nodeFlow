@@ -41,6 +41,11 @@
       "import": "./dist/flowchart.js",
       "require": "./dist/flowchart.cjs"
     },
+    "./ai": {
+      "types": "./dist/ai.d.ts",
+      "import": "./dist/ai.js",
+      "require": "./dist/ai.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [

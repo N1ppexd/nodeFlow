@@ -1,5 +1,8 @@
 export type NodeId = string | number;
 
+/** Node `kind` that marks a node graph's root: the tree layouts start from it and mind maps keep one at all times. */
+export const ROOT_KIND = 'root';
+
 export interface NodeData {
   id: NodeId;
   /** The node's title. Defaults to the id. */

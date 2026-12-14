@@ -1,3 +1,4 @@
+import type { AIGraphType } from '../src';
 // To add another kind of graph: extend Mode, add an entry to TABS, and add its canvas to `views` in App.
 export type Mode = 'force' | 'flowchart' | 'mindmap';
 
@@ -33,3 +34,6 @@ export const TABS: GraphTab[] = [
 ];
 
 export const tabLabel = (mode: Mode) => TABS.find(t => t.id === mode)?.label;
+
+// The graph type each tab asks an AI for (prompt and backend `mode`)
+export const AI_GRAPH_TYPE: Record<Mode, AIGraphType> = { force: 'graph', flowchart: 'flowchart', mindmap: 'mindmap' };

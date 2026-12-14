@@ -3,6 +3,7 @@
 [Home](../README.md) · [API reference](api.md) · [Data and text format](data-format.md)
 
 - [Examples](#examples): [node graph](#a-node-graph-in-react), [flowchart](#a-flowchart-in-react), [plain web page](#a-plain-web-page-no-react-components), [just the data](#just-the-data-no-ui)
+- [System prompts for AI](#system-prompts-for-ai): [node graph](#node-graph), [flowchart](#flowchart), [mind map](#mind-map)
 - [Developing locally](#developing-locally)
 - [Controls](#controls)
 - [Structure](#structure)
@@ -148,8 +149,99 @@ console.log(graphToText(dialogue));
 // Ask name -> Greet | Got it
 ```
 
-Generated graphs from an AI can be loaded with `loadFromAIText` (see [Generating graphs with AI](data-format.md#generating-graphs-with-ai)). The whole text format is described in [Data and text format](data-format.md).
+Generated graphs from an AI can be loaded with `loadFromAIText` (see [Generating graphs with AI](data-format.md#generating-graphs-with-ai); the prompts themselves are [below](#system-prompts-for-ai)). The whole text format is described in [Data and text format](data-format.md).
 
+
+## System prompts for AI
+
+`graphFormatPrompt(type)` from `@n1ppe/nodeflow/ai` builds these. Where you can't import the package (a backend in another language, a no-code tool, a chat window), copy the one for your graph type into the system prompt instead. Parse the reply with `loadFromAIText`, or with `parseText` after removing code fences; see [Generating graphs with AI](data-format.md#generating-graphs-with-ai). `tests/ai.test.ts` checks that these copies match what the code returns.
+
+### Node graph
+
+<!-- prompt:graph -->
+```text
+Describe the graph using ONLY the following line-based text format, with no explanation.
+One statement per line:
+  A -> B             directed link from A to B
+  A - B              undirected link
+  A -> B | Yes       link with a label (label goes after "|")
+  A -> B -> C        chains are allowed
+  A: Display title   give node A a title (ids should be short, without spaces)
+  A :: kind          set node A's kind (the rest of the line)
+  A = {"key": 1}     attach JSON data to node A (single line)
+Every node must be connected to something.
+
+Create a node graph.
+Use directed (->) or undirected (-) links as fits the description.
+Kinds are optional, free-form tags (e.g. "A :: enemy npc"); only "root" means something: it marks the root a tree layout starts from.
+Weights are allowed: "A -> B [5]" weights a link, a line "A [3]" weights a node.
+Example:
+  Town - Forest [4]
+  Town - Mine [7]
+  Forest - Cave [2]
+  Mine - Cave [3]
+  Town :: settlement
+  Cave = {"loot": "gold"}
+```
+
+### Flowchart
+
+<!-- prompt:flowchart -->
+```text
+Describe the graph using ONLY the following line-based text format, with no explanation.
+One statement per line:
+  A -> B             directed link from A to B
+  A - B              undirected link
+  A -> B | Yes       link with a label (label goes after "|")
+  A -> B -> C        chains are allowed
+  A: Display title   give node A a title (ids should be short, without spaces)
+  A :: kind          set node A's kind (the rest of the line)
+  A = {"key": 1}     attach JSON data to node A (single line)
+Every node must be connected to something.
+
+Create a flowchart.
+Use directed links (->).
+Kinds: "start" (exactly one), "end" (at least one), "decision" (a question; its outgoing links need labels such as Yes/No), "io" (input or output). Leave the kind out for ordinary steps (drawn as process boxes).
+No weights.
+Example:
+  Start :: start
+  Check: Is it valid?
+  Check :: decision
+  Start -> Check
+  Check -> Save | Yes
+  Check -> Ask | No
+  Ask: Ask again
+  Ask :: io
+  Ask -> Check
+  Save :: end
+```
+
+### Mind map
+
+<!-- prompt:mindmap -->
+```text
+Describe the graph using ONLY the following line-based text format, with no explanation.
+One statement per line:
+  A -> B             directed link from A to B
+  A - B              undirected link
+  A -> B | Yes       link with a label (label goes after "|")
+  A -> B -> C        chains are allowed
+  A: Display title   give node A a title (ids should be short, without spaces)
+  A :: kind          set node A's kind (the rest of the line)
+  A = {"key": 1}     attach JSON data to node A (single line)
+Every node must be connected to something.
+
+Create a mind map.
+Exactly one node has kind "root": the central topic. Every other node is connected as a tree outward from it with undirected links (-), one parent per node.
+No other kinds and no weights.
+Example:
+  Trip :: root
+  Trip - Flights
+  Trip - Packing
+  Flights - Book outbound
+  Flights - Book return
+  Packing - Passport
+```
 
 ## Developing locally
 

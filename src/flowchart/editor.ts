@@ -1,6 +1,6 @@
 import { Editor, type Point } from '../canvas/editor.js';
 import type { DrawCommand } from '../canvas/scene.js';
-import { flowNodes, linkHandles, runPathLink } from './scene.js';
+import { flowNodeColor, flowNodes, linkHandles, runPathLink } from './scene.js';
 import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types.js';
 import { layeredLayout, type FlowDirection } from './layout.js';
 import { FlowRouter } from './router.js';
@@ -197,6 +197,8 @@ export class FlowEditor extends Editor {
     runPathLink(out, this, this.lastRun, l, index);
   }
 
+  protected override colorOf(n: GraphNode): string { return flowNodeColor(n, this.theme); }
+
   protected override sceneNodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void {
     flowNodes(out, this, focus, near, this.lastRun, this.flagged);
   }
@@ -206,7 +208,7 @@ export class FlowEditor extends Editor {
     const link = this.selectedEdge;
     if (!link || this.readOnly) return;
     const handles = [this.router.endpointHandle(link, true), this.router.endpointHandle(link, false)];
-    linkHandles(out, this.graph.links.indexOf(link), handles, this.viewport.k);
+    linkHandles(out, this, this.graph.links.indexOf(link), handles);
   }
 
   protected override nodeDoubleClick(node: GraphNode): void {

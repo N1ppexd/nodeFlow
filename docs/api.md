@@ -16,9 +16,10 @@
 |---|---|
 | `@n1ppe/nodeflow/graph` | `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, and the shared data/format API |
 | `@n1ppe/nodeflow/flowchart` | `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, run mode, diagram import, and the shared data/format API |
+| `@n1ppe/nodeflow/ai` | `graphFormatPrompt`, `GRAPH_FORMAT_PROMPT`, `loadFromAIText`, `cleanAIText` only, without React: for servers that call the AI |
 | `@n1ppe/nodeflow` | everything |
 
-Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation. `react` and `react-dom` are required peer dependencies for every entry.
+Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation. `react` and `react-dom` are required peer dependencies for every entry except `./ai`, which imports no React.
 
 ## React components
 
@@ -46,13 +47,14 @@ The components fill their parent, so give the parent a height. Every prop is opt
 | `data` | `GraphData` | | The graph to show. Reloads (layout restarts) when the object identity changes; passing back the graph from `onChange` does not reset the layout. Nodes with `x`/`y` are pinned unless `pinned` is set. `NodeGraph` scatters nodes without a position near the centre and lets physics place them; `FlowChart` arranges the whole chart if any node has no position. |
 | `directed` | `boolean` | `false` (NodeGraph), `true` (FlowChart) | New links drawn in the editor get arrows. Per link: `directed: true` in the data. |
 | `linkStyle` | `{ color?, width?, dashed? }` | thin translucent white | Link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours. |
+| `theme` | `'dark' \| 'light' \| Theme` | `'dark'` | Colours of everything on the canvas, and the wrapper's background. See [Themes](#themes). |
 | `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes still works. |
 | `tool` | `'move' \| 'link' \| 'select'` | `'move'` | What dragging does, for touch screens that have no modifier keys. `'link'` draws a link from the pressed node to the one released on; `'select'` box-selects on empty space and toggles tapped nodes (dragging a node still moves it). Shift (link), Ctrl/Cmd (select) and Alt (move one node) override it per gesture. |
 | `onChange` | `(data, { kind }) => void` | | Called once per action that changed the graph, with the full `GraphData`. See [`onChange` kinds](#onchange-kinds) below. |
 | `onSelectionChange` | `(selection) => void` | | `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all). Not called again when the selected node is clicked again; use `onNodeClick` for clicks. |
 | `onNodeClick` | `(node, { x, y }) => void` | | A node was clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. The demo shows its data popup this way. |
 | `onContextMenu` | `(info) => void` | | Right-click or touch long press: `{ node, link, x, y, world }`, with the selection updated to what is under the pointer. The browser menu is suppressed only while this is set. Pair it with the handle's `addNodeAt(world)` and `selectAll()`. |
-| `className`, `style` | | | Applied to the wrapper `div` around the canvas (default background `#14161c`). |
+| `className`, `style` | | | Applied to the wrapper `div` around the canvas (default background: the theme's `background`). |
 
 <a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
 
@@ -100,6 +102,7 @@ Both components:
 | `toggleDirected()` | Turns the arrow on the selected link on or off. |
 | `reverseSelectedEdge()` | Flips the selected link (and makes it directed). |
 | `fitView()` | Zooms and pans so the whole graph is visible. |
+| `nodeColor(id)` | The colour the node is drawn in right now, or `null` if there is no such node. `FlowChart`: the theme's colour for its kind, otherwise the palette colour for its group. `NodeGraph`: the `nodeColor` prop if set, otherwise the palette colour for its group (kinds don't change it). |
 
 `NodeGraph` adds:
 
@@ -249,6 +252,39 @@ editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) 
 
 `keyDown` handles Delete/Backspace, Escape, Ctrl+A, F2 (rename), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
 
+### Themes
+
+The `theme` prop takes `'dark'` (the default), `'light'` or a `Theme` object of your own. Start from a built-in one and change what you need:
+
+```tsx
+import { LIGHT_THEME, type Theme } from '@n1ppe/nodeflow';
+
+const paper: Theme = { ...LIGHT_THEME, background: '#fffdf6', palette: ['#355070', '#b56576', '#6d597a'] };
+
+<NodeGraph data={graph} theme={paper} />
+```
+
+| Field | Colours |
+|---|---|
+| `background` | The canvas, and the box behind link labels. |
+| `nodeText` | Titles on filled nodes and the flowchart's data dot. |
+| `outsideLabel` | Titles drawn above nodes too small to hold them. |
+| `selected`, `selectedText` | The selected link and its label. |
+| `highlight` | Selected and pinned node rings, links of the hovered or selected node. |
+| `handle` | Fill of the selected flowchart link's endpoint handles. |
+| `link`, `linkDirected`, `linkDimmed`, `linkText` | Undirected, directed and dimmed links, and link labels. `linkStyle.color` overrides the first three. |
+| `linking` | The link being drawn. |
+| `group`, `marqueeFill` | Multi-selection outlines and the selection box. |
+| `weight` | Node weights. |
+| `root` | The node graph's dashed root ring. |
+| `flagged`, `visited`, `current` | Flowchart validation flags, and the run's visited path and current node. |
+| `palette` | Node colours, picked by group. `nodeColor` overrides it in `NodeGraph`. |
+| `kinds` | Flowchart node colours by kind (`start`, `end`, `decision`, `io`); other kinds use `palette`. |
+
+Without React, set `editor.theme` to a `Theme` object; the next frame uses it.
+
+To find the colour a node is drawn in (for a legend, say), call `nodeColor(id)` on the ref handle or the editor. It applies the theme, the node's kind and group, and `NodeGraph`'s `nodeColor` prop the same way the canvas does.
+
 ### Drawing elsewhere
 
 The editor describes every frame as a `Scene` that is independent of the browser; `mountView` paints it on a canvas with `paintScene(ctx, scene, viewport, dpr?)`. To draw somewhere else (a native canvas, an SVG, a test), call `editor.scene()` each frame and paint its `commands` in order:
@@ -275,10 +311,11 @@ From every entry point:
 | `parseText`, `graphToText` | Text format → `GraphData` and back. |
 | `parseDefinition` | Text format or JSON → `GraphData` (what `loadText` uses); throws on invalid input. |
 | `graphToMermaid`, `graphToDot` | Diagram export. |
-| `GRAPH_FORMAT_PROMPT`, `loadFromAIText`, `cleanAIText` | Generating graphs with an AI; see [Generating graphs with AI](data-format.md#generating-graphs-with-ai). |
+| `graphFormatPrompt(type?)`, `GRAPH_FORMAT_PROMPT`, `loadFromAIText`, `cleanAIText` | Generating graphs with an AI; see [Generating graphs with AI](data-format.md#generating-graphs-with-ai). |
 | `randomGraphData(n = 40)` | A random connected graph with five colour groups, for trying things out. |
+| `DARK_THEME`, `LIGHT_THEME` | The built-in themes; see [Themes](#themes). |
 | `paintScene`, `setTextMeasurer` | Drawing; see [Drawing elsewhere](#drawing-elsewhere). |
-| Types | `GraphData`, `NodeData`, `LinkData`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkStyle`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult` |
+| Types | `GraphData`, `NodeData`, `LinkData`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkStyle`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
 
 From `@n1ppe/nodeflow/graph`:
 
@@ -297,7 +334,7 @@ From `@n1ppe/nodeflow/flowchart`:
 | `layeredLayout` | The auto-layout algorithm. |
 | `validateFlowchart` | Validation as a pure function. |
 | `FlowRunner` | Run mode without a canvas. |
-| `FLOW_KINDS` | The kinds a flowchart draws specially, with their shape and colour. |
+| `FLOW_KINDS` | The kinds a flowchart draws specially, with their shape (their colours are in the theme's `kinds`). |
 | `parseMermaid`, `parseDot` | Diagram import. |
 | Types | `FlowChartProps`, `FlowChartHandle`, `FlowDirection`, `LayoutOptions`, `FlowIssue`, `FlowShape`, `RunChoice`, `RunState` |
 

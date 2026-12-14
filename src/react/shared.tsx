@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import type { CommitKind, Editor, LinkStyle, NodePatch, Tool } from '../canvas/editor.js';
+import { resolveTheme, type ThemeOption } from '../canvas/theme.js';
 import type { GraphView } from '../canvas/view.js';
 import { graphToText, parseDefinition } from '../core/format.js';
 import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types.js';
@@ -12,6 +13,8 @@ export interface GraphProps {
   directed?: boolean;
   /** Link colour, thickness and dashing (see `LinkStyle`). Default: thin translucent white. */
   linkStyle?: LinkStyle;
+  /** Colours: `'dark'` (default), `'light'` or a `Theme` of your own, e.g. `{ ...LIGHT_THEME, background: '#fff' }`. Also sets the background behind the canvas. */
+  theme?: ThemeOption;
   /** Disables adding, removing and renaming. Nodes can still be dragged. */
   readOnly?: boolean;
   /**
@@ -69,12 +72,14 @@ export interface GraphHandle {
   reverseSelectedEdge(): void;
   /** Zooms and pans so the whole graph is visible. */
   fitView(): void;
+  /** The colour node `id` is drawn in right now (theme, kind, group, `nodeColor` prop), or null if there is no such node. */
+  nodeColor(id: NodeId): string | null;
 }
 
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
 export function useGraphView<E extends Editor>(
   mount: (canvas: HTMLCanvasElement) => GraphView<E>,
-  { data, directed, linkStyle, readOnly = false, tool = 'move', onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
+  { data, directed, linkStyle, theme, readOnly = false, tool = 'move', onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<GraphView<E> | null>(null);
@@ -130,6 +135,10 @@ export function useGraphView<E extends Editor>(
     if (viewRef.current) viewRef.current.editor.linkStyle = { color: linkColor, width: linkWidth, dashed: linkDashed };
   }, [linkColor, linkWidth, linkDashed]);
 
+  useEffect(() => {
+    if (viewRef.current) viewRef.current.editor.theme = resolveTheme(theme);
+  }, [theme]);
+
   return { canvasRef, viewRef };
 }
 
@@ -153,14 +162,15 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     toggleDirected: () => editor().toggleDirected(),
     reverseSelectedEdge: () => editor().reverseSelectedEdge(),
     fitView: () => editor().fitView(),
+    nodeColor: id => editor().nodeColor(id),
   };
 }
 
-export function GraphCanvas({ canvasRef, className, style }: {
-  canvasRef: RefObject<HTMLCanvasElement | null>; className?: string; style?: CSSProperties;
+export function GraphCanvas({ canvasRef, className, style, theme }: {
+  canvasRef: RefObject<HTMLCanvasElement | null>; className?: string; style?: CSSProperties; theme?: ThemeOption;
 }) {
   return (
-    <div className={className} style={{ position: 'relative', width: '100%', height: '100%', background: '#14161c', ...style }}>
+    <div className={className} style={{ position: 'relative', width: '100%', height: '100%', background: resolveTheme(theme).background, ...style }}>
       <canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', cursor: 'grab' }} />
     </div>
   );
