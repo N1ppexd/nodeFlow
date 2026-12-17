@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Reusable TypeScript node-graph editor library (canvas core + thin React wrappers) with a Vite demo app. Two flavours: `NodeGraph` (physics-simulated by default) and `FlowChart` (no physics, layered auto-layout, shapes by node kind). Intended uses: procedural generation, NPC behaviour, tutorial flows, code/system flow design. Git repo (GitHub: N1ppexd/nodeFlow); no `gh` CLI in the dev environment, so open PRs via the compare URL.
+Reusable TypeScript node-graph editor library (canvas core + thin React wrappers) with a Vite demo app. Two flavours: `NodeGraph` (physics-simulated by default) and `FlowChart` (no physics, layered auto-layout, shapes by node kind). Intended uses: procedural generation, NPC behaviour, tutorial flows, code/system flow design. Git repo (GitHub: N1ppexd/nodeFlow); open PRs with the `gh` CLI (installed and authenticated).
 
 ## Commands
 - `npm run dev` – demo app (Vite). Only one dev server per project is allowed (vite lock); reuse the running one or pass `--bypass-lock`.
