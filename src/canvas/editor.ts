@@ -39,6 +39,19 @@ export interface ChangeEvent {
   kind: CommitKind;
 }
 
+/** One undo or redo step: the graph to restore and the kind of commit it reverts. */
+interface HistoryEntry {
+  data: GraphData;
+  kind: CommitKind;
+}
+
+/** Modifier keys held with a key press. */
+export interface KeyModifiers {
+  /** Ctrl, or Cmd on a Mac. */
+  ctrl?: boolean;
+  shift?: boolean;
+}
+
 export interface EditorEvents {
   /**
    * One commit: emitted once per action, never while the pointer moves (a drag commits when it ends).
@@ -167,8 +180,8 @@ export abstract class Editor {
     if (!this.batchDepth) this.flush();
   }
 
-  /** Runs `fn` as one action: its commits and selection events are reported once, after it returns. */
-  protected batch<T>(fn: () => T): T {
+  /** Runs `fn` as one action: its commits and selection events are reported once, after it returns, and undo reverts them in one step. */
+  batch<T>(fn: () => T): T {
     this.batchDepth++;
     try {
       return fn();
@@ -186,7 +199,81 @@ export abstract class Editor {
     this.pendingSelection = false;
     if (kind === 'edit') this.afterEdit();
     if (selection) this.emit('selection', this.getSelection());
-    if (kind) this.emit('change', { data: this.graph.toData(), kind });
+    if (!kind) return;
+    this.record(kind);
+    this.emit('change', { data: this.graph.toData(), kind });
+  }
+
+  // ---- History: every commit is one undo step ----
+
+  /** How many commits undo can step back; the oldest are dropped beyond it. */
+  historyLimit = 100;
+  private undoStack: HistoryEntry[] = [];
+  private redoStack: HistoryEntry[] = [];
+  /** The graph as of the last commit (or load): what an undo entry restores. */
+  private baseline: GraphData = { nodes: [], links: [] };
+  private restoring = false;
+
+  private record(kind: CommitKind): void {
+    const before = this.baseline;
+    this.baseline = this.graph.toData();
+    if (this.restoring) return;
+    this.undoStack.push({ data: before, kind });
+    if (this.undoStack.length > this.historyLimit) this.undoStack.splice(0, this.undoStack.length - this.historyLimit);
+    this.redoStack = [];
+  }
+
+  get canUndo(): boolean { return !this.readOnly && this.undoStack.length > 0; }
+  get canRedo(): boolean { return !this.readOnly && this.redoStack.length > 0; }
+
+  /** Reverts the last commit (edit or layout change); reports it as a commit of the same kind. Returns false when there was nothing to undo. */
+  undo(): boolean { return this.step(this.undoStack, this.redoStack); }
+
+  /** Re-applies the last undone commit. Any new commit clears what can be redone. */
+  redo(): boolean { return this.step(this.redoStack, this.undoStack); }
+
+  /** Forgets all undo and redo steps; the current graph becomes the state undo stops at. `loadGraph` does this. */
+  clearHistory(): void {
+    this.undoStack = [];
+    this.redoStack = [];
+    this.baseline = this.graph.toData();
+  }
+
+  private step(from: HistoryEntry[], to: HistoryEntry[]): boolean {
+    if (this.readOnly) return false;
+    this.pointerCancel(); // a drag in progress commits first, so it is the step undone
+    const entry = from.pop();
+    if (!entry) return false;
+    to.push({ data: this.graph.toData(), kind: entry.kind });
+    this.restoring = true;
+    try {
+      this.batch(() => {
+        const nodes = new Set(this.selectedNodes().map(n => n.id)), edge = this.selectedEdge && this.linkKey(this.selectedEdge);
+        this.restoreData(entry.data);
+        this.gesture.reset();
+        // Graph objects are new: keep the selection by id
+        const link = edge ? this.graph.links.find(l => this.linkKey(l) === edge) ?? null : null;
+        if (link) this.select(null, link);
+        else this.selectNodes(this.graph.nodes.filter(n => nodes.has(n.id)));
+        this.emitSelection();
+        this.relayout(.3);
+        this.commit(entry.kind);
+      });
+    } finally {
+      this.restoring = false;
+    }
+    return true;
+  }
+
+  /** Identifies a link across snapshots: its ends and its position among the links joining the same two nodes. */
+  private linkKey(l: GraphLink): string {
+    const same = this.graph.links.filter(o => o.s === l.s && o.t === l.t);
+    return JSON.stringify([l.s.id, l.t.id, same.indexOf(l)]);
+  }
+
+  /** Puts a snapshot from the history back into the graph. Subclasses may keep state the history doesn't own (e.g. positions physics moves). */
+  protected restoreData(data: GraphData): void {
+    this.graph.setData(data);
   }
 
   /** Called after the graph structure changed; subclasses restart their layout here. */
@@ -266,7 +353,12 @@ export abstract class Editor {
     this.select(null);
     this.viewport.centerOrigin();
     this.relayout(1);
+    this.loaded(data);
+    this.clearHistory();
   }
+
+  /** Runs at the end of loadGraph, before the history restarts from the loaded graph: subclasses complete the graph here. */
+  protected loaded(_data: GraphData): void {}
 
   /** Zooms and pans so the whole graph is visible. */
   fitView(padding = 60): void {
@@ -438,12 +530,19 @@ export abstract class Editor {
 
   protected nodeDoubleClick(_node: GraphNode): void {}
 
-  /** Returns true when the key was handled. `mods.ctrl` = Ctrl or Cmd held (Ctrl+A selects all). */
-  keyDown(key: string, mods: { ctrl?: boolean } = {}): boolean {
+  /** Returns true when the key was handled. `mods.ctrl` = Ctrl or Cmd held (Ctrl+A selects all, Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes). */
+  keyDown(key: string, mods: KeyModifiers = {}): boolean {
+    if (mods.ctrl) {
+      switch (key.toLowerCase()) {
+        case 'a': this.selectAll(); return true;
+        case 'z': if (mods.shift) this.redo(); else this.undo(); return true;
+        case 'y': this.redo(); return true;
+        default: return false;
+      }
+    }
     switch (key) {
       case 'Delete': case 'Backspace': this.deleteSelected(); return true;
       case 'Escape': this.select(null); return true;
-      case 'a': case 'A': return mods.ctrl ? (this.selectAll(), true) : false;
       case 'F2': this.renameSelected(); return true;
       case 'w': case 'W': this.weightSelected(); return true;
       case 'd': case 'D': this.toggleDirected(); return true;

@@ -1,7 +1,7 @@
 // Everything shared by the force graph and the flowchart entry points.
 export { Editor } from './canvas/editor.js';
 export type {
-  ChangeEvent, CommitKind, Cursor, EditorEvents, GestureOverrides, LinkStyle, NodePatch, NodeShape, PointerInput, PointerType, Tool,
+  ChangeEvent, CommitKind, Cursor, EditorEvents, GestureOverrides, KeyModifiers, LinkStyle, NodePatch, NodeShape, PointerInput, PointerType, Tool,
 } from './canvas/editor.js';
 export type { GraphView } from './canvas/view.js';
 export { paintScene } from './canvas/paint.js';

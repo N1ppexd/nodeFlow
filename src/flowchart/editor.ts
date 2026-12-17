@@ -1,4 +1,4 @@
-import { Editor, type Point } from '../canvas/editor.js';
+import { Editor, type KeyModifiers, type Point } from '../canvas/editor.js';
 import type { DrawCommand } from '../canvas/scene.js';
 import { flowNodeColor, flowNodes, linkHandles, runPathLink } from './scene.js';
 import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types.js';
@@ -44,6 +44,9 @@ export class FlowEditor extends Editor {
       nodes: data.nodes.map(({ weight, ...n }) => n),
       links: data.links.map(({ weight, ...l }) => ({ ...l, directed: l.directed ?? true })),
     });
+  }
+
+  protected override loaded(data: GraphData): void {
     this.flagged.clear();
     this.runStop();
     if (data.nodes.some(n => n.x == null || n.y == null)) this.arrange('TB');
@@ -225,7 +228,8 @@ export class FlowEditor extends Editor {
     } else super.doubleClick(sx, sy);
   }
 
-  override keyDown(key: string, mods: { ctrl?: boolean } = {}): boolean {
+  override keyDown(key: string, mods: KeyModifiers = {}): boolean {
+    if (mods.ctrl) return super.keyDown(key, mods);
     if (key === 'u' || key === 'U') { this.resetSelectedRoute(); return true; }
     if (key === 'k' || key === 'K') { this.cycleKind(); return true; }
     if (key === 'l' || key === 'L') { this.labelSelectedEdge(); return true; }
