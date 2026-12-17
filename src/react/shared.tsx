@@ -7,7 +7,7 @@ import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '..
 
 /** Props shared by every graph component. */
 export interface GraphProps {
-  /** Graph to display. Reloaded (layout restarts) whenever the object identity changes. */
+  /** Graph to display. Reloaded (layout restarts, undo history cleared) whenever the object identity changes. */
   data?: GraphData;
   /** New links created in the editor get arrows. Per-link: `directed: true` in the data. */
   directed?: boolean;
@@ -26,7 +26,7 @@ export interface GraphProps {
   /**
    * Called once per action that changed the graph, with the new graph. `kind` is `'edit'` for structure and metadata
    * (nodes, links, labels, kinds, data, weights, direction) and `'layout'` for positions, routes and pins
-   * (drag end, arrange, pin). Not called while dragging, on `data` reloads or for physics movement.
+   * (drag end, arrange, pin). Undo and redo report the kind of change they revert. Not called while dragging, on `data` reloads or for physics movement.
    */
   onChange?: (data: GraphData, info: { kind: CommitKind }) => void;
   onSelectionChange?: (selection: Selection) => void;
@@ -74,6 +74,18 @@ export interface GraphHandle {
   fitView(): void;
   /** The colour node `id` is drawn in right now (theme, kind, group, `nodeColor` prop), or null if there is no such node. */
   nodeColor(id: NodeId): string | null;
+  /** Reverts the last edit or layout change (Ctrl+Z on the canvas). Returns false when there is nothing to undo. */
+  undo(): boolean;
+  /** Re-applies the last undone change (Ctrl+Shift+Z or Ctrl+Y). Returns false when there is nothing to redo. */
+  redo(): boolean;
+  /** Whether `undo()` would do something. Changes only with commits (`onChange`) and loads. */
+  canUndo(): boolean;
+  /** Whether `redo()` would do something. */
+  canRedo(): boolean;
+  /** Forgets every undo and redo step; undo stops at the current graph. Loading does this already. */
+  clearHistory(): void;
+  /** Runs several handle calls as one action: one `onChange` and one undo step. */
+  batch(fn: () => void): void;
 }
 
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
@@ -163,6 +175,12 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     reverseSelectedEdge: () => editor().reverseSelectedEdge(),
     fitView: () => editor().fitView(),
     nodeColor: id => editor().nodeColor(id),
+    undo: () => editor().undo(),
+    redo: () => editor().redo(),
+    canUndo: () => editor().canUndo,
+    canRedo: () => editor().canRedo,
+    clearHistory: () => editor().clearHistory(),
+    batch: fn => editor().batch(fn),
   };
 }
 

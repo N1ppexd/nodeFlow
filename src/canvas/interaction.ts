@@ -39,9 +39,9 @@ export function bindInteraction(canvas: HTMLCanvasElement, editor: Editor): () =
 
   const onKeyDown = (e: KeyboardEvent) => {
     const ctrl = e.ctrlKey || e.metaKey;
-    // Other Ctrl/Cmd shortcuts belong to the browser; only select-all is ours
-    if (ctrl && e.key.toLowerCase() !== 'a') return;
-    if (editor.keyDown(e.key, { ctrl })) e.preventDefault();
+    // Other Ctrl/Cmd shortcuts belong to the browser; only select-all, undo and redo are ours
+    if (ctrl && !['a', 'z', 'y'].includes(e.key.toLowerCase())) return;
+    if (editor.keyDown(e.key, { ctrl, shift: e.shiftKey })) e.preventDefault();
   };
 
   const onContextMenu = (e: MouseEvent) => {

@@ -16,7 +16,7 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
     const isRoot = m.node.kind === ROOT_KIND;
     return [
       { title: m.node.label ?? String(id) },
-      ['Add child', () => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange('auto'); }],
+      ['Add child', () => h.batch(() => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange('auto'); })],
       ['Rename', () => h.renameSelected()],
       ...(isRoot ? [] : [
         ['Make root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
@@ -47,7 +47,14 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
       'sep', ['Delete link', () => h.deleteSelected(), 'danger'],
     ];
   }
-  return [...(mind ? [] : [['Add node here', () => h.addNodeAt(m.world)] as Item]), ['Select all', () => h.selectAll()]];
+  const history: Item[] = [
+    ...(h.canUndo() ? [['Undo', () => h.undo()] as Item] : []),
+    ...(h.canRedo() ? [['Redo', () => h.redo()] as Item] : []),
+  ];
+  return [
+    ...(mind ? [] : [['Add node here', () => h.addNodeAt(m.world)] as Item]), ['Select all', () => h.selectAll()],
+    ...(history.length ? ['sep' as Item, ...history] : []),
+  ];
 }
 
 export function ContextMenu({ info, mode, api, selection, onClose }: {
