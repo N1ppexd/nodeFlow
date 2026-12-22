@@ -4,7 +4,8 @@ An interactive node graph editor for React: thin React components on a canvas co
 
 - **NodeGraph**: free-form graphs with optional physics, layouts, and node and link weights.
 - **FlowChart**: shaped nodes, labelled and routed links, auto-layout, validation, and a step-by-step runner.
-- Both share a data model with arbitrary JSON node data and a compact text format.
+- **UML diagrams**: class, use case, state, activity and sequence diagrams, each with its own notation, layout and editing.
+- All share a data model with arbitrary JSON node data and a compact text format.
 - Export graphs as Mermaid or DOT, and import a documented subset of either into flowcharts.
 - Notes: text attached to a node that moves with it, for mind maps and comments on a chart.
 - Undo and redo (Ctrl+Z, Ctrl+Shift+Z) for every edit and layout change.
@@ -12,7 +13,7 @@ An interactive node graph editor for React: thin React components on a canvas co
 
 ## Demo
 
-Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and FlowChart.
+Try the [live demo](https://n1ppexd.github.io/nodeFlow/), with a tab for each kind of diagram.
 
 <details>
 <summary><b>Node graph</b>: a random graph laid out by the physics simulation, coloured by group.</summary>
@@ -38,6 +39,16 @@ Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and 
 
 </details>
 
+<details>
+<summary><b>UML</b>: a class diagram with a package, inheritance, composition and multiplicities, and a sequence diagram with a loop inside an alternative.</summary>
+<br>
+
+<img src="docs/images/demo-class.png" alt="The Class tab: a Shop package with Customer, Order, OrderLine, Product and OrderStatus; Book and Download inherit from Product, and CardPayment and Invoice realize the Payment interface" width="100%">
+
+<img src="docs/images/demo-sequence.png" alt="The Sequence tab: User checks out at Web shop, which reserves items at Stock and charges the Payment provider in a loop, inside an alternative with the branches in stock and sold out" width="100%">
+
+</details>
+
 ## Install
 
 ```sh
@@ -53,9 +64,10 @@ Each flavour is one React component. Pass it the graph data and it draws an edit
 ```tsx
 <NodeGraph data={graph} />   // free-form graph, laid out by physics
 <FlowChart data={chart} />   // flowchart, laid out top to bottom
+<ClassDiagram data={model} /> // UML; also UseCaseDiagram, StateDiagram, ActivityDiagram and SequenceDiagram
 ```
 
-The data is `{ nodes, links }`: write it as an object, or let `parseText` build it from a few lines of text, as in the examples below. Either component fills its parent, so give the parent a height. Both are dark by default; pass `theme="light"` or a theme of your own (see [Themes](docs/api.md#themes)).
+The data is `{ nodes, links }`: write it as an object, or let `parseText` build it from a few lines of text, as in the examples below. Every component fills its parent, so give the parent a height. They are dark by default; pass `theme="light"` or a theme of your own (see [Themes](docs/api.md#themes)).
 
 ### Node graph
 
@@ -111,7 +123,39 @@ export function Order() {
 
 <img src="docs/images/example-flowchart-short.png" alt="The example: Start leads to the decision In stock?, with Yes to Ship order and No to Notify customer" width="600">
 
-The [guide](docs/guide.md#examples) has more examples: graph data written as an object, a hand-placed graph with node data, callbacks, a plain web page without the React components, and the text format on its own.
+### UML diagrams
+
+```tsx
+import { ClassDiagram, parseText } from '@n1ppe/nodeflow/uml';
+
+// "Class | member" lists attributes and, with parentheses, operations; "::" gives a class or a link its kind.
+// Quoted texts are the multiplicities at the two ends of a link. ClassDiagram lays everything out.
+const model = parseText(`
+Animal :: abstract
+Animal | #name: string
+Animal | +speak(): void
+Dog | +fetch(): void
+Cat | -lives: int
+Owner | +name: string
+Dog -> Animal :: inheritance
+Cat -> Animal :: inheritance
+Owner - Dog :: aggregation "1" "0..*" | keeps
+`);
+
+export function Animals() {
+  return (
+    <div style={{ height: 420 }}>
+      <ClassDiagram data={model} />
+    </div>
+  );
+}
+```
+
+<img src="docs/images/example-class.png" alt="The example: Dog and Cat inherit from the abstract class Animal, and one Owner keeps any number of Dogs" width="600">
+
+`UseCaseDiagram`, `StateDiagram`, `ActivityDiagram` and `SequenceDiagram` work the same way. The kinds each of them knows are listed under [UML diagrams](docs/data-format.md#uml-diagrams).
+
+The [guide](docs/guide.md#examples) has more examples: graph data written as an object, a hand-placed graph with node data, callbacks, a sequence diagram, a plain web page without the React components, and the text format on its own.
 
 ## Run the demo locally
 
@@ -125,7 +169,7 @@ To try the library from another local project, build it with `npm run build`, ru
 ## Documentation
 
 - [Guide](docs/guide.md): more examples, controls, development commands, and project structure.
-- [API reference](docs/api.md): entry points, React props and handles, and flowchart features.
+- [API reference](docs/api.md): entry points, React props and handles, and the features of flowcharts and UML diagrams.
 - [Data and text format](docs/data-format.md): graph data, text syntax, and generating graphs with AI.
 
 The editors can also be mounted directly on a canvas element (see the [API reference](docs/api.md)); `react` and `react-dom` must still be installed, as they are required peer dependencies. It runs in browsers, including Electron and a WebView inside React Native, but not in native React Native views.

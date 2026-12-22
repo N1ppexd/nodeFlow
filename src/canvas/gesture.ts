@@ -40,7 +40,8 @@ export interface GestureHost {
   toggleSelected(node: GraphNode): void;
   selectInRect(a: Point, b: Point): void;
   addLink(a: GraphNode, b: GraphNode): void;
-  dragStart(node: GraphNode, alone: boolean): void;
+  /** `x`/`y` is where the node was grabbed, in world coordinates. */
+  dragStart(node: GraphNode, alone: boolean, x: number, y: number): void;
   dragTo(node: GraphNode, x: number, y: number): void;
   dragEnd(node: GraphNode): void;
   clickNode(node: GraphNode, sx: number, sy: number): void;
@@ -173,8 +174,9 @@ export class Gesture {
     if (!a.moved && Math.hypot(p.x - a.start.x, p.y - a.start.y) > SLOP[a.type]) {
       a.moved = true;
       if (a.kind === 'node') {
+        const s = v.toWorld(a.start.x, a.start.y);
         a.dragging = true;
-        h.dragStart(a.node, a.alone);
+        h.dragStart(a.node, a.alone, s.x, s.y);
       } else if (a.kind === 'note') {
         const s = v.toWorld(a.start.x, a.start.y);
         a.dragging = true;

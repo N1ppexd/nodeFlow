@@ -1,13 +1,16 @@
 {
   "name": "@n1ppe/nodeflow",
-  "version": "0.3.0",
-  "description": "Interactive node graph editor for React: a physics-driven force graph and a static flowchart on a canvas core.",
+  "version": "0.4.0",
+  "description": "Interactive node graph editor for React: a physics-driven force graph, flowcharts and UML diagrams on a canvas core.",
   "keywords": [
     "node-graph",
     "graph-editor",
     "force-directed",
     "flowchart",
     "mind-map",
+    "uml",
+    "class-diagram",
+    "sequence-diagram",
     "canvas",
     "react",
     "typescript"
@@ -40,6 +43,11 @@
       "types": "./dist/flowchart/index.d.ts",
       "import": "./dist/flowchart.js",
       "require": "./dist/flowchart.cjs"
+    },
+    "./uml": {
+      "types": "./dist/uml/index.d.ts",
+      "import": "./dist/uml.js",
+      "require": "./dist/uml.cjs"
     },
     "./ai": {
       "types": "./dist/ai.d.ts",

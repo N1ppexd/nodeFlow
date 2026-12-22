@@ -41,21 +41,23 @@ function noteCard(text: string): { w: number; h: number; lines: string[] } {
 }
 
 /**
- * Where a note is: at its offset from the node, or beside the node when it has none. Automatic notes stack downwards in order,
+ * Where a note is: at its offset from the node, or beside the node (below it, if the shape says so) when it has none. Automatic notes stack downwards in order,
  * and one that was moved away keeps its slot, so moving a note never shifts the others.
  */
 export function noteBox(note: GraphNote, shape: NodeShape): NoteBox {
   const { owner, offset } = note;
   const card = noteCard(note.text);
   if (offset) return { ...card, x: owner.x + offset.x, y: owner.y + offset.y };
-  let y = owner.y;
+  const below = shape.notesBelow?.(owner);
+  const size = shape.size(owner);
+  let y = below ? owner.y + size.h / 2 + NODE_GAP + noteCard(owner.notes[0].text).h / 2 : owner.y;
   for (const [i, other] of owner.notes.entries()) {
     const { h } = noteCard(other.text);
     if (i) y += h / 2;
     if (other === note) break;
     y += h / 2 + NOTE_GAP;
   }
-  return { ...card, x: owner.x + shape.size(owner).w / 2 + NODE_GAP + card.w / 2, y };
+  return { ...card, x: below ? owner.x : owner.x + size.w / 2 + NODE_GAP + card.w / 2, y };
 }
 
 export const noteHit = ({ x, y, w, h }: NoteBox, p: Point): boolean => Math.abs(p.x - x) <= w / 2 && Math.abs(p.y - y) <= h / 2;

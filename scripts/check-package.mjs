@@ -23,12 +23,14 @@ import type { GraphData, NodeGraphHandle, FlowChartHandle } from '${name}';
 import { NodeGraph, FlowChart, ForceEditor, FlowEditor, parseText, parseMermaid, ROOT_KIND } from '${name}';
 import { NodeGraph as G, ForceEditor as GE, parseText as gp, type GraphData as GD } from '${name}/graph';
 import { FlowChart as F, FlowEditor as FE, layeredLayout, parseDot, type GraphData as FD } from '${name}/flowchart';
+import { ClassDiagram, UseCaseDiagram, StateDiagram, ActivityDiagram, SequenceDiagram, UmlEditor, mountUml, UML_KINDS, type UmlType, type UmlDiagramHandle, type SequenceDiagramHandle, type GraphData as UD } from '${name}/uml';
 import { graphFormatPrompt, loadFromAIText, type AIGraphType } from '${name}/ai';
 const prompt: string = graphFormatPrompt('mindmap' satisfies AIGraphType);
 const data: GraphData = parseText('A -> B');
-const same: [GD, FD] = [data, data];
-export const all = [NodeGraph, FlowChart, ForceEditor, FlowEditor, parseMermaid, ROOT_KIND, G, GE, gp, F, FE, layeredLayout, parseDot, same, prompt, loadFromAIText];
-export type Handles = [NodeGraphHandle, FlowChartHandle];
+const same: [GD, FD, UD] = [data, data, data];
+const uml: UmlType = 'class' satisfies AIGraphType;
+export const all = [NodeGraph, FlowChart, ForceEditor, FlowEditor, parseMermaid, ROOT_KIND, G, GE, gp, F, FE, layeredLayout, parseDot, ClassDiagram, UseCaseDiagram, StateDiagram, ActivityDiagram, SequenceDiagram, UmlEditor, mountUml, UML_KINDS[uml], same, prompt, loadFromAIText];
+export type Handles = [NodeGraphHandle, FlowChartHandle, UmlDiagramHandle, SequenceDiagramHandle];
 `;
   const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
   const modes = [

@@ -2,6 +2,7 @@ import type { NodeShape } from '../canvas/editor.js';
 import type { GraphNode } from '../core/types.js';
 import { measureText } from '../core/text.js';
 import { wrapText } from '../core/wrap.js';
+import { fitDiamond } from '../routed/diamond.js';
 
 /** Title font size in px. */
 export const FLOW_FONT_SIZE = 13;
@@ -19,8 +20,6 @@ export const FLOW_KINDS: Record<string, { shape: FlowShape }> = {
 const LINE_HEIGHT = 16;
 const BOX_VERTICAL_PADDING = 14;
 const BOX_MIN_WIDTH = 60;
-const DECISION_MIN_HEIGHT = 56;
-const DECISION_MIN_WIDTH = 96;
 const TERMINATOR_MAX_RADIUS = 15;
 export const IO_SKEW = 10;
 export const FLOW_LINE_HEIGHT = LINE_HEIGHT;
@@ -47,22 +46,10 @@ export function createFlowShape(maxWidth = DEFAULT_MAX_WIDTH): FlowNodeShape {
 
   const fit = (n: GraphNode): Measured => {
     const kind = shapeOf(n);
-    const widest = (lines: string[]) => Math.max(...lines.map(textWidth));
-    if (kind === 'decision') {
-      // A diamond only offers the middle of its width to a block of text, so taller text needs a wider diamond.
-      let limit = Math.max(20, (shape.maxWidth - 36) / 1.5);
-      for (;;) {
-        const lines = wrapText(n.label, limit, textWidth);
-        const block = lines.length * LINE_HEIGHT;
-        const h = Math.max(DECISION_MIN_HEIGHT, block * 2 + 24);
-        const w = Math.max(DECISION_MIN_WIDTH, widest(lines) * Math.max(1.5, 1 / (1 - block / h)) + 36);
-        if (w <= shape.maxWidth || limit <= 20) return { lines, w, h };
-        limit = Math.max(20, limit * .9);
-      }
-    }
+    if (kind === 'decision') return fitDiamond(n.label, shape.maxWidth, LINE_HEIGHT, textWidth);
     const pad = 24 + (kind === 'io' ? IO_SKEW * 2 : 0);
     const lines = wrapText(n.label, Math.max(1, shape.maxWidth - pad), textWidth);
-    return { lines, w: Math.max(BOX_MIN_WIDTH, widest(lines) + pad), h: lines.length * LINE_HEIGHT + BOX_VERTICAL_PADDING };
+    return { lines, w: Math.max(BOX_MIN_WIDTH, Math.max(...lines.map(textWidth)) + pad), h: lines.length * LINE_HEIGHT + BOX_VERTICAL_PADDING };
   };
 
   const measure = (n: GraphNode): Measured => {

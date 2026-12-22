@@ -4,7 +4,11 @@ export interface Point { x: number; y: number }
 interface Rect { l: number; t: number; r: number; b: number }
 
 const PAD = 14;
+/** How far from a corner a link may meet a side. */
+export const SIDE_MARGIN = 8;
 const BEND_COST = 20;
+/** What it costs to meet a node on a side that isn't along the diagram's flow. */
+const SIDE_COST = 50;
 
 /** Removes repeated and redundant collinear points without changing the route. */
 export function compactRoute(points: Point[]): Point[] {
@@ -61,11 +65,16 @@ class Queue {
   }
 }
 
-/** Orthogonal route between node centres, avoiding padded node boxes where possible. */
-export function routeLink(l: GraphLink, nodes: GraphNode[], sizeOf: (n: GraphNode) => { w: number; h: number }): Point[] {
+/**
+ * Orthogonal route between node centres, avoiding padded node boxes where possible. `flow` gives the axis along which it should
+ * preferably leave or reach a node ('y' = through its top or bottom).
+ */
+export function routeLink(l: GraphLink, nodes: GraphNode[], sizeOf: (n: GraphNode) => { w: number; h: number }, pad = PAD, flow?: (n: GraphNode, source: boolean) => 'x' | 'y' | undefined): Point[] {
+  const [sourceFlow, targetFlow] = [flow?.(l.s, true), flow?.(l.t, false)];
+  const sideCost = (dir: number, axis: 'x' | 'y' | undefined) => (axis && dir !== (axis === 'y' ? 1 : 0) ? SIDE_COST : 0);
   const boxes = nodes.map(n => {
     const { w, h } = sizeOf(n);
-    return { l: n.x - w / 2 - PAD, r: n.x + w / 2 + PAD, t: n.y - h / 2 - PAD, b: n.y + h / 2 + PAD };
+    return { l: n.x - w / 2 - pad, r: n.x + w / 2 + pad, t: n.y - h / 2 - pad, b: n.y + h / 2 + pad };
   });
   const source = boxes[nodes.indexOf(l.s)], target = boxes[nodes.indexOf(l.t)];
   const ports = (n: GraphNode, r: Rect): Point[] => [
@@ -83,7 +92,7 @@ export function routeLink(l: GraphLink, nodes: GraphNode[], sizeOf: (n: GraphNod
   for (const p of starts) {
     if (boxes.some(r => p.x > r.l && p.x < r.r && p.y > r.t && p.y < r.b)) continue;
     const dir = p.x === l.s.x ? 1 : 0, key = stateKey(index(p), dir);
-    const cost = Math.abs(p.x - l.s.x) + Math.abs(p.y - l.s.y);
+    const cost = Math.abs(p.x - l.s.x) + Math.abs(p.y - l.s.y) + sideCost(dir, sourceFlow);
     distances.set(key, cost); queue.push({ key, cost, priority: cost + remaining(p) });
   }
   let bestKey: number | undefined, bestCost = Infinity;
@@ -96,7 +105,7 @@ export function routeLink(l: GraphLink, nodes: GraphNode[], sizeOf: (n: GraphNod
     const goal = goals.get(point);
     if (goal) {
       const endDir = goal.x === l.t.x ? 1 : 0;
-      const cost = item.cost + Math.abs(goal.x - l.t.x) + Math.abs(goal.y - l.t.y) + (dir === endDir ? 0 : BEND_COST);
+      const cost = item.cost + Math.abs(goal.x - l.t.x) + Math.abs(goal.y - l.t.y) + (dir === endDir ? 0 : BEND_COST) + sideCost(endDir, targetFlow);
       if (cost < bestCost) { bestCost = cost; bestKey = item.key; }
     }
     for (const [nx, ny, nextDir] of [[xi - 1, yi, 0], [xi + 1, yi, 0], [xi, yi - 1, 1], [xi, yi + 1, 1]]) {
@@ -120,18 +129,41 @@ export function routeLink(l: GraphLink, nodes: GraphNode[], sizeOf: (n: GraphNod
   return compactRoute([l.s, ...path.reverse(), l.t]);
 }
 
-/** Reconnects saved bends to node centres, including after node coordinates are rounded in JSON. */
-export function manualRoute(l: GraphLink): Point[] {
+/** Keeps an attachment point on a side of length `size` centred at `middle`, clear of its corners. */
+export function alongSide(middle: number, size: number, at: number): number {
+  const reach = Math.max(0, size / 2 - SIDE_MARGIN);
+  return Math.max(middle - reach, Math.min(middle + reach, at));
+}
+
+/**
+ * Reconnects saved bends to their nodes, including after node coordinates are rounded in JSON: to the node centres,
+ * or with `sizeOf` to wherever along a side they were attached. A route starts and ends on its nodes' centre lines.
+ */
+export function manualRoute(l: GraphLink, sizeOf?: (n: GraphNode) => { w: number; h: number }): Point[] {
   const bends = l.waypoints!.map(p => ({ ...p }));
-  const align = (from: number, step: number, node: GraphNode) => {
+  const align = (from: number, step: number, node: GraphNode): Point => {
     const point = bends[from];
-    const axis = Math.abs(point.x - node.x) < Math.abs(point.y - node.y) ? 'x' : 'y';
+    const size = sizeOf?.(node);
+    // A bend straight above, below or beside the node's box shows which way the route leaves it
+    const beyondX = size ? Math.abs(point.x - node.x) > size.w / 2 : false, beyondY = size ? Math.abs(point.y - node.y) > size.h / 2 : false;
+    const axis = beyondX !== beyondY ? (beyondY ? 'x' : 'y') : Math.abs(point.x - node.x) < Math.abs(point.y - node.y) ? 'x' : 'y';
     const old = point[axis];
-    for (let i = from; i >= 0 && i < bends.length && bends[i][axis] === old; i += step) bends[i][axis] = node[axis];
+    const at = size ? alongSide(node[axis], axis === 'x' ? size.w : size.h, old) : node[axis];
+    for (let i = from; i >= 0 && i < bends.length && bends[i][axis] === old; i += step) bends[i][axis] = at;
+    return axis === 'x' ? { x: at, y: node.y } : { x: node.x, y: at };
   };
-  align(0, 1, l.s);
-  align(bends.length - 1, -1, l.t);
-  return [l.s, ...bends, l.t];
+  const start = align(0, 1, l.s), end = align(bends.length - 1, -1, l.t);
+  return [start, ...bends, end];
+}
+
+/** A link from a node to itself: out of its right side near the top corner and back in through the top; further ones go around the first. */
+export function loopRoute(l: GraphLink, links: GraphLink[], sizeOf: (n: GraphNode) => { w: number; h: number }): Point[] {
+  const { w, h } = sizeOf(l.s), { x, y } = l.s;
+  const index = links.filter(o => o.s === l.s && o.t === l.s).indexOf(l);
+  const inset = 10 + index * 8, out = 26 + index * 16;
+  const right = x + w / 2, top = y - h / 2;
+  const px = Math.max(x, right - inset), py = Math.min(y, top + inset);
+  return [{ x, y: py }, { x: right + out, y: py }, { x: right + out, y: top - out }, { x: px, y: top - out }, { x: px, y }];
 }
 
 /** Reconnects one end of a route while keeping the remaining bends in place. */

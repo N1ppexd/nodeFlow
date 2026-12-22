@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { graphFormatPrompt, randomGraphData, type GraphData, type GraphHandle } from '../../src';
-import { DEFAULT_COUNT, MINDMAP_EXAMPLE, NPC_EXAMPLE, ROUTING_EXAMPLE, WEIGHTED_EXAMPLE } from '../examples';
+import { DEFAULT_COUNT, MINDMAP_EXAMPLE, NPC_EXAMPLE, ROUTING_EXAMPLE, UML_EXAMPLES, WEIGHTED_EXAMPLE } from '../examples';
 import { GRAPH_EXAMPLES } from '../graph_examples';
-import { AI_GRAPH_TYPE, type Mode } from '../tabs';
+import { AI_GRAPH_TYPE, isUml, type Mode } from '../tabs';
 import { DEFINITION_FORMATS, canImport, exportGraph, importGraph, type DefinitionFormat } from '../formats';
 import type { DataPreview } from './JsonPanel';
 import { Section, Switch } from './ui';
@@ -27,11 +27,11 @@ export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => G
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [classic, setClassic] = useState(Object.keys(GRAPH_EXAMPLES)[0]);
   const generate = () => setData(randomGraphData(Math.min(5000, Math.max(1, count || DEFAULT_COUNT))));
-  const example = { force: WEIGHTED_EXAMPLE, flowchart: ROUTING_EXAMPLE, mindmap: MINDMAP_EXAMPLE }[mode];
-  const exampleLabel = { force: 'Weighted example', flowchart: 'Routing example', mindmap: 'Example map' }[mode];
+  const example = { force: WEIGHTED_EXAMPLE, flowchart: ROUTING_EXAMPLE, mindmap: MINDMAP_EXAMPLE, ...UML_EXAMPLES }[mode];
+  const exampleLabel = isUml(mode) ? 'Example' : { force: 'Weighted example', flowchart: 'Routing example', mindmap: 'Example map' }[mode];
   return (
     <Section title="Generate">
-      {mode !== 'mindmap' && (
+      {mode !== 'mindmap' && !isUml(mode) && (
         <div className="row">
           <input className="field" type="number" min={1} max={5000} value={count} aria-label="Node count"
             onChange={e => setCount(+e.target.value)}
@@ -41,6 +41,7 @@ export function GeneratePanel({ mode, api, setData }: { mode: Mode; api: () => G
       )}
       <div className="grid-2">
         <button className="btn" onClick={() => attempt(() => api()?.loadText(example), 'Could not parse')}>{exampleLabel}</button>
+        {isUml(mode) && <button className="btn" onClick={() => setData({ nodes: [], links: [] })}>New diagram</button>}
         {mode === 'flowchart' && (
           <button className="btn" onClick={() => attempt(() => api()?.loadText(NPC_EXAMPLE), 'Could not parse')}>NPC example</button>
         )}
@@ -117,7 +118,7 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
   const currentDefinition = () => attempt(() => {
     const handle = api();
     if (!handle) return;
-    setDefinition(exportGraph(definitionFormat, handle.getData()));
+    setDefinition(exportGraph(definitionFormat, handle.getData(), mode === 'sequence'));
   }, 'Could not export');
 
 
@@ -137,7 +138,9 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
 
   const placeholder = definitionFormat === 'mermaid' ? 'flowchart TB\nA([Start]) --> B{Ready?}\nB -->|Yes| C([Done])'
     : definitionFormat === 'dot' ? 'digraph {\n  A [label="Start", shape=oval];\n  A -> B [label="Next"];\n}'
-      : 'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nD ~ A note beside the node\nA @ 0,0   (fixed position)';
+      : mode === 'sequence' ? 'User :: actor\nShop\nUser -> Shop | buy(book)\nTwice :: loop\nTwice {\n  Shop -> Shop | check stock\n}\nShop -> User :: reply | receipt'
+      : isUml(mode) ? 'Dog | +name: string\nDog | +bark(): void\nPet :: interface\nDog -> Pet :: realization\nOwner -> Dog :: "1" "0..*" | keeps\nHome { Dog, Owner }'
+        : 'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nD ~ A note beside the node\nA @ 0,0   (fixed position)';
   const importDisabled = !canImport(definitionFormat, mode === 'flowchart');
 
 

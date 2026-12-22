@@ -1,4 +1,5 @@
 import { ROOT_KIND, type GraphData } from '../src';
+import type { UmlMode } from './tabs';
 
 export const DEFAULT_COUNT = 5;
 
@@ -42,6 +43,163 @@ Save -> Done
 Fail -> Done
 Done :: end
 Start -> Done | Skip`;
+
+const CLASS_EXAMPLE = `Shop :: package
+Shop { Customer, Order, OrderLine, Product, OrderStatus }
+Customer | -name: string
+Customer | -email: string
+Customer | +placeOrder(cart: Cart): Order
+Order | -number: int
+Order | -createdAt: Date
+Order | +total(): Money
+Order | +cancel(): void
+OrderLine | -quantity: int
+OrderLine | +subtotal(): Money
+Product :: abstract
+Product | #title: string
+Product | #price: Money
+Product | +isAvailable(): boolean
+Book | -isbn: string
+Book | -pages: int
+Download | -url: string
+Download | +isAvailable(): boolean
+OrderStatus :: enum
+OrderStatus | Open
+OrderStatus | Paid
+OrderStatus | Shipped
+Payment :: interface
+Payment | +charge(amount: Money): boolean
+CardPayment | -token: string
+Invoice | -dueDate: Date
+Customer -> Order :: "1" "0..*" | places
+Order - OrderLine :: composition "1" "1..*"
+OrderLine -> Product :: "0..*" "1"
+Order -> OrderStatus :: dependency
+Order -> Payment :: dependency | paid with
+Book -> Product :: inheritance
+Download -> Product :: inheritance
+CardPayment -> Payment :: realization
+Invoice -> Payment :: realization
+Payment ~ New payment methods only need to implement this`;
+
+const USECASE_EXAMPLE = `Shopper :: actor
+Member :: actor
+Clerk :: actor
+Bank: Payment provider
+Bank :: actor
+Shop: Web shop
+Shop :: system
+Shop { Browse, Order, Points, Returns, SignIn, Pay, Coupon }
+Browse: Browse products
+Order: Place an order
+Points: Collect points
+Returns: Handle a return
+SignIn: Sign in
+Pay: Pay
+Coupon: Use a coupon
+Shopper - Browse
+Shopper - Order
+Member - Points
+Clerk - Returns
+Member -> Shopper :: inheritance
+Order -> SignIn :: include
+Order -> Pay :: include
+Coupon -> Order :: extend
+Points -> SignIn :: include
+Pay - Bank
+Coupon ~ Only one coupon per order`;
+
+const STATE_EXAMPLE = `Start :: start
+Start -> Idle
+Idle | entry / show clock
+Idle -> Active | insert coin
+Idle -> Service | open door [key]
+Service -> Idle | close door
+Active :: composite
+Active { Begin, Choosing, Paid, Dispensing, History }
+Begin :: start
+Begin -> Choosing
+Choosing | entry / show menu
+Choosing | exit / clear screen
+Choosing -> Choosing | key pressed
+Choosing -> Paid | confirm
+Paid: Enough money?
+Paid :: choice
+Paid -> Dispensing | [yes]
+Paid -> Choosing | [no] / ask for more
+Dispensing | do / run motor
+History :: history
+Active -> Idle | done / return change
+Active -> Off | power cut
+Off :: end
+Active ~ A power cut ends it, whatever it is doing`;
+
+const ACTIVITY_EXAMPLE = `Customer :: lane
+Shop :: lane
+Warehouse :: lane
+Customer { Start, Order, Cancel, Receive, Done }
+Shop { Check, Split, Charge, Sync, Ship }
+Warehouse { Pick, Pack, Parcel }
+Start :: start
+Start -> Order
+Order: Place order
+Order -> Check
+Check: In stock?
+Check :: decision
+Check -> Cancel | No
+Check -> Split | Yes
+Cancel: Get a refund
+Cancel -> Done
+Split :: fork
+Split -> Charge
+Split -> Pick
+Charge: Charge card
+Pick: Pick the items
+Pick -> Pack
+Pack: Pack them
+Pack -> Parcel
+Parcel :: object
+Parcel -> Sync
+Charge -> Sync
+Sync :: join
+Sync -> Ship
+Ship: Ship the parcel
+Ship -> Receive
+Receive: Receive the parcel
+Receive -> Done
+Done :: end
+Charge ~ Happens while the items are being picked`;
+
+const SEQUENCE_EXAMPLE = `User :: actor
+Shop: Web shop
+Stock
+Bank: Payment provider
+InStock :: alt
+InStock: in stock
+SoldOut :: else
+SoldOut: sold out
+Retry :: loop
+Retry: until paid, at most 3 times
+User -> Shop | checkout(cart)
+Shop -> Stock | reserve(items)
+Stock -> Shop :: reply | reservation
+InStock {
+  Shop -> Shop | add shipping
+  Retry {
+    Shop -> Bank | charge(card, total)
+    Bank -> Shop :: reply | result
+  }
+  Shop -> User :: reply | order number
+  Shop -> User :: async | confirmation e-mail
+  SoldOut {
+    Shop -> User :: reply | sorry, try again later
+  }
+}
+Bank ~ Answers within a second`;
+
+export const UML_EXAMPLES: Record<UmlMode, string> = {
+  class: CLASS_EXAMPLE, usecase: USECASE_EXAMPLE, state: STATE_EXAMPLE, activity: ACTIVITY_EXAMPLE, sequence: SEQUENCE_EXAMPLE,
+};
 
 export const NPC_EXAMPLE = `{
   "nodes": [

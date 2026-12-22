@@ -1,4 +1,4 @@
-import type { FlowChartHandle, FlowIssue, Forces, LinkStyle, NodeGraphHandle, NodeShapeKind, NodeStyle } from '../../src';
+import type { FlowChartHandle, FlowIssue, Forces, LinkStyle, NodeGraphHandle, NodeShapeKind, NodeStyle, SequenceDiagramHandle, UmlDiagramHandle } from '../../src';
 import type { NodeAppearance } from '../nodeAppearance';
 import { Section, Slider, Switch } from './ui';
 
@@ -86,6 +86,39 @@ export function MindMapPanel({ mind, reset }: { mind: { current: NodeGraphHandle
         <button className="btn" onClick={() => mind.current?.fitView()}>Fit view</button>
         <button className="btn" onClick={reset}>New map</button>
       </div>
+    </Section>
+  );
+}
+
+// SequenceDiagram: addFragment(); there is no layout to choose, since positions follow from the order
+export function SequencePanel({ sequence, messageSelected }: { sequence: { current: SequenceDiagramHandle | null }; messageSelected: boolean }) {
+  return (
+    <Section title="Fragments">
+      <p className="hint-text">Select a message to put a fragment around it, then drag more messages in or out. Else starts another branch from the selected message on.</p>
+      <div className="grid-2">
+        {['loop', 'opt', 'alt', 'else', 'par'].map(kind => (
+          <button key={kind} className="btn" disabled={!messageSelected} onClick={() => sequence.current?.addFragment(kind)}>{kind}</button>
+        ))}
+        <button className="btn" onClick={() => sequence.current?.fitView()}>Fit view</button>
+      </div>
+    </Section>
+  );
+}
+
+// UML diagrams: autoLayout() and the `grid` and `nodeMaxWidth` props
+export function UmlLayoutPanel({ uml, grid, setGrid, maxWidth, setMaxWidth }: {
+  uml: { current: UmlDiagramHandle | null }; grid: number; setGrid: (g: number) => void; maxWidth: number; setMaxWidth: (w: number) => void;
+}) {
+  return (
+    <Section title="Layout" open={false}>
+      <p className="hint-text">Drag a node into a container to put it inside, or out of it to take it out. Hold Alt to stretch the container instead.</p>
+      <div className="grid-2">
+        <button className="btn" onClick={() => uml.current?.autoLayout('TB')}>Arrange ↓</button>
+        <button className="btn" onClick={() => uml.current?.autoLayout('LR')}>Arrange →</button>
+        <button className="btn" onClick={() => uml.current?.fitView()}>Fit view</button>
+      </div>
+      <Switch checked={grid > 0} onChange={on => setGrid(on ? 10 : 0)}>Snap to grid</Switch>
+      <Slider label="Max width" value={maxWidth} min={100} max={500} step={10} format={v => String(v)} onChange={setMaxWidth} />
     </Section>
   );
 }

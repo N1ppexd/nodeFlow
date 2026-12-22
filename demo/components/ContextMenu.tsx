@@ -1,5 +1,5 @@
-import { ROOT_KIND, type ContextMenuInfo, type FlowChartHandle, type NodeGraphHandle, type GraphHandle, type NodeId, type Selection } from '../../src';
-import type { Mode } from '../tabs';
+import { ROOT_KIND, type ContextMenuInfo, type FlowChartHandle, type NodeGraphHandle, type GraphHandle, type NodeId, type Selection, type SequenceDiagramHandle, type UmlDiagramHandle } from '../../src';
+import { isUml, type Mode } from '../tabs';
 
 type Item = [string, () => void] | [string, () => void, 'danger'] | 'sep' | { title: string };
 
@@ -44,7 +44,11 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
         ['Set weight', () => h.weightSelected()] as Item,
         [m.node.kind === ROOT_KIND ? 'Unset tree root' : 'Set as tree root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
       ] : []),
-      ['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })],
+      ...(isUml(mode) ? [
+        ...(mode === 'sequence' || mode === 'usecase' ? [] : [['Add member…', () => (h as UmlDiagramHandle).addMember()] as Item]),
+        ['Next kind', () => (h as UmlDiagramHandle).cycleKind()] as Item,
+      ] : []),
+      ...(mode === 'sequence' ? [] : [['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })] as Item]),
       addNote(id),
       'sep', ['Delete node', () => h.deleteSelected(), 'danger'],
     ];
@@ -53,8 +57,10 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
     return [
       { title: `Link ${m.link.source} ${m.link.directed ? '→' : '–'} ${m.link.target}` },
       force ? ['Set weight', () => h.weightSelected()] : ['Label…', () => h.labelSelectedEdge()],
-      ...(mode === 'flowchart' ? [['Refresh route', () => (h as FlowChartHandle).resetSelectedRoute()] as Item] : []),
-      ['Toggle arrow', () => h.toggleDirected()],
+      ...(isUml(mode) ? [['Next kind', () => (h as UmlDiagramHandle).cycleKind()] as Item] : []),
+      ...(mode === 'sequence' ? ['loop', 'opt', 'alt', 'else'].map(k => [k === 'else' ? 'Start else branch here' : `Put in ${k}`, () => (h as SequenceDiagramHandle).addFragment(k)] as Item) : []),
+      ...(mode === 'flowchart' || (isUml(mode) && mode !== 'sequence' && mode !== 'usecase') ? [['Refresh route', () => (h as FlowChartHandle | UmlDiagramHandle).resetSelectedRoute()] as Item] : []),
+      ...(mode === 'sequence' ? [] : [['Toggle arrow', () => h.toggleDirected()] as Item]),
       ['Reverse direction', () => h.reverseSelectedEdge()],
       'sep', ['Delete link', () => h.deleteSelected(), 'danger'],
     ];

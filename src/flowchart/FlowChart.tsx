@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { GraphCanvas, graphHandle, useGraphView, type GraphHandle, type GraphProps } from '../react/shared.js';
 import type { RunState } from './run.js';
-import type { FlowDirection } from './layout.js';
+import type { FlowDirection } from '../routed/layout.js';
 import type { FlowIssue } from './validate.js';
 import { DEFAULT_MAX_WIDTH } from './shape.js';
 import { mountFlowchart } from './view.js';

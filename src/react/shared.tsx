@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import type { CommitKind, Editor, LinkStyle, NodePatch, NotePatch, NoteRect, Tool } from '../canvas/editor.js';
+import type { CommitKind, Editor, LinkPatch, LinkStyle, NodePatch, NotePatch, NoteRect, Tool } from '../canvas/editor.js';
 import { resolveTheme, type ThemeOption } from '../canvas/theme.js';
 import type { GraphView } from '../canvas/view.js';
 import { graphToText, parseDefinition } from '../core/format.js';
@@ -64,7 +64,7 @@ export interface GraphHandle {
   /** Selects every node. */
   selectAll(): void;
   deleteSelected(): void;
-  /** Changes a node's title, kind or data; fields left out of the patch are unchanged. */
+  /** Changes a node's title, kind, data, weight, members or container; fields left out of the patch are unchanged. */
   updateNode(id: NodeId, patch: NodePatch): void;
   /** Attaches a note (text that moves with the node) and selects it. Without `dx`/`dy` it sits beside the node; without `note` it reads "New note". */
   addNote(node: NodeId, note?: NoteData): void;
@@ -77,6 +77,8 @@ export interface GraphHandle {
   renameSelected(label?: string): void;
   /** Sets the text on the selected link; prompts when no label is given. */
   labelSelectedEdge(label?: string): void;
+  /** Changes the selected link's label, kind, end texts (`sourceLabel`, `targetLabel`) or arrow; fields left out of the patch are unchanged. */
+  updateSelectedEdge(patch: LinkPatch): void;
   /** Sets the weight of the selected link (or node if no link is selected); prompts when omitted. `null` or empty clears it. */
   weightSelected(weight?: number | null): void;
   /** Turns the arrow on the selected link on or off. */
@@ -180,7 +182,7 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     load: d => editor().loadGraph(d),
     loadText: text => editor().loadGraph(parseDefinition(text)),
     getData: () => editor().graph.toData(),
-    toText: () => graphToText(editor().graph.toData()),
+    toText: () => graphToText(editor().graph.toData(), editor().textOptions),
     addNode: () => {
       const e = editor(), c = e.viewport.toWorld(e.viewport.width / 2, e.viewport.height / 2);
       e.addNode({ x: c.x + (Math.random() - .5) * 60, y: c.y + (Math.random() - .5) * 60 });
@@ -195,6 +197,7 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     editSelectedNote: text => editor().editSelectedNote(text),
     renameSelected: label => editor().renameSelected(label),
     labelSelectedEdge: label => editor().labelSelectedEdge(label),
+    updateSelectedEdge: patch => editor().updateSelectedEdge(patch),
     weightSelected: weight => editor().weightSelected(weight),
     toggleDirected: () => editor().toggleDirected(),
     reverseSelectedEdge: () => editor().reverseSelectedEdge(),

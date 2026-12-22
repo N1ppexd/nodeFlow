@@ -1,5 +1,4 @@
 import type { Point } from '../canvas/editor.js';
-import { HANDLE } from '../canvas/gesture.js';
 import { linkPath, type DrawCommand } from '../canvas/scene.js';
 import type { Theme } from '../canvas/theme.js';
 import type { GraphLink, GraphNode, NodeId } from '../core/types.js';
@@ -45,14 +44,6 @@ export function flowNodes(
       // Marks nodes that carry extra data
       out.push({ type: 'circle', role: 'data-dot', ...tag, fill: theme.nodeText, x: n.x + w / 2 - 7, y: n.y - h / 2 + 7, r: 3 });
     }
-  }
-}
-
-/** The selected link's two endpoint handles, at the positions gestures grab them. */
-export function linkHandles(out: DrawCommand[], editor: FlowEditor, index: number, handles: Point[]): void {
-  const k = editor.viewport.k;
-  for (const p of handles) {
-    out.push({ type: 'circle', role: 'handle', link: index, fill: editor.theme.handle, stroke: editor.theme.selected, lineWidth: 2 / k, x: p.x, y: p.y, r: HANDLE.radius / k });
   }
 }
 

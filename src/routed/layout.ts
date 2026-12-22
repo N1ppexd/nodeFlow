@@ -1,5 +1,5 @@
 import type { Graph } from '../core/graph.js';
-import type { GraphNode } from '../core/types.js';
+import type { GraphLink, GraphNode } from '../core/types.js';
 
 /** Flow direction for auto-layout: top to bottom, or left to right. */
 export type FlowDirection = 'TB' | 'LR';
@@ -11,6 +11,10 @@ export interface LayoutOptions {
   layerGap?: number;
   /** Space between nodes within a layer. */
   nodeGap?: number;
+  /** Links that run against the flow, e.g. from a subclass up to its superclass: their target comes first. Default: none. */
+  reversed?: (l: GraphLink) => boolean;
+  /** Lines nodes up with the ones they are linked to, instead of centring every layer. Default false. */
+  align?: boolean;
 }
 
 /**
@@ -19,17 +23,21 @@ export interface LayoutOptions {
  * order within layers is improved with barycenter sweeps. Positions are centred on the origin.
  */
 export function layeredLayout(
-  graph: Graph,
+  graph: Pick<Graph, 'nodes' | 'links'>,
   sizeOf: (n: GraphNode) => { w: number; h: number },
   opts: LayoutOptions = {},
 ): void {
-  const { direction = 'TB', layerGap = 70, nodeGap = 40 } = opts;
+  const { direction = 'TB', layerGap = 70, nodeGap = 40, reversed, align = false } = opts;
   const nodes = graph.nodes;
   if (!nodes.length) return;
 
   const out = new Map<GraphNode, GraphNode[]>(nodes.map(n => [n, []]));
   const hasIncoming = new Set<GraphNode>();
-  for (const l of graph.links) { out.get(l.s)!.push(l.t); hasIncoming.add(l.t); }
+  for (const l of graph.links) {
+    if (l.s === l.t) continue;
+    const [from, to] = reversed?.(l) ? [l.t, l.s] : [l.s, l.t];
+    out.get(from)!.push(to); hasIncoming.add(to);
+  }
 
   // Keep only edges that don't close a cycle
   const dag = new Map<GraphNode, GraphNode[]>(nodes.map(n => [n, []]));
@@ -104,4 +112,50 @@ export function layeredLayout(
     }
     mainOffset += layerMain[li] + layerGap;
   });
+  if (align) {
+    const axis = tb ? 'x' : 'y';
+    const at = new Map(nodes.map(n => [n, n[axis]])), size = new Map(nodes.map(n => [n, crossSize(n)]));
+    alignLayers(layers, at, preds, dag, (a, b) => (size.get(a)! + size.get(b)!) / 2 + nodeGap, n => size.get(n)!);
+    at.forEach((c, n) => { n[axis] = c; });
+  }
+}
+
+/** Moves the nodes of each layer towards the ones they are linked to, keeping their order and spacing; the result is centred on 0. */
+function alignLayers(
+  layers: GraphNode[][], at: Map<GraphNode, number>, preds: Map<GraphNode, GraphNode[]>, succs: Map<GraphNode, GraphNode[]>,
+  spacing: (a: GraphNode, b: GraphNode) => number, size: (n: GraphNode) => number,
+): void {
+  const settle = (layer: GraphNode[], neighbours: (n: GraphNode) => GraphNode[]) => {
+    const wanted = layer.map(n => {
+      const ns = neighbours(n);
+      // A node without neighbours on this side stays, but gives way to the others
+      return ns.length ? { at: ns.reduce((sum, m) => sum + at.get(m)!, 0) / ns.length, weight: ns.length } : { at: at.get(n)!, weight: .1 };
+    });
+    fitInOrder(wanted, layer.map((n, i) => (i ? spacing(layer[i - 1], n) : 0))).forEach((c, i) => at.set(layer[i], c));
+  };
+  for (let pass = 0; pass < 6; pass++) {
+    for (const layer of layers) settle(layer, n => preds.get(n)!);
+    for (const layer of [...layers].reverse()) settle(layer, n => succs.get(n)!);
+  }
+  for (const layer of layers) settle(layer, n => [...preds.get(n)!, ...succs.get(n)!]);
+  const all = layers.flat();
+  const middle = (Math.min(...all.map(n => at.get(n)! - size(n) / 2)) + Math.max(...all.map(n => at.get(n)! + size(n) / 2))) / 2;
+  all.forEach(n => at.set(n, at.get(n)! - middle));
+}
+
+/** The positions closest to the wanted ones (by weighted least squares) that keep the order and leave at least `gaps[i]` before item i. */
+function fitInOrder(wanted: { at: number; weight: number }[], gaps: number[]): number[] {
+  // Without the gaps this is isotonic regression: neighbours that would overlap are pooled and share their mean
+  let offset = 0;
+  const offsets = gaps.map(g => (offset += g));
+  const pools: { mean: number; weight: number; count: number }[] = [];
+  wanted.forEach(({ at, weight }, i) => {
+    let pool = { mean: at - offsets[i], weight, count: 1 };
+    while (pools.length && pools[pools.length - 1].mean > pool.mean) {
+      const last = pools.pop()!, total = last.weight + pool.weight;
+      pool = { mean: (last.mean * last.weight + pool.mean * pool.weight) / total, weight: total, count: last.count + pool.count };
+    }
+    pools.push(pool);
+  });
+  return pools.flatMap(p => Array<number>(p.count).fill(p.mean)).map((v, i) => v + offsets[i]);
 }
