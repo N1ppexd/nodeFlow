@@ -1,7 +1,7 @@
 // Everything shared by the force graph and the flowchart entry points.
 export { Editor } from './canvas/editor.js';
 export type {
-  ChangeEvent, CommitKind, Cursor, EditorEvents, GestureOverrides, KeyModifiers, LinkStyle, NodePatch, NodeShape, PointerInput, PointerType, Tool,
+  ChangeEvent, CommitKind, Cursor, EditorEvents, GestureOverrides, KeyModifiers, LinkStyle, NodePatch, NodeShape, NotePatch, NoteRect, PointerInput, PointerType, Tool,
 } from './canvas/editor.js';
 export type { GraphView } from './canvas/view.js';
 export { paintScene } from './canvas/paint.js';
@@ -16,5 +16,5 @@ export type { AIGraphResult, AIGraphType } from './core/ai.js';
 export { graphToText, parseDefinition, parseText } from './core/format.js';
 export { graphToMermaid } from './core/mermaid.js';
 export { graphToDot } from './core/dot.js';
-export type { GraphData, LinkData, NodeData, NodeId, Selection, ContextMenuInfo } from './core/types.js';
+export type { AttachedNote, GraphData, LinkData, NodeData, NodeId, NoteData, Selection, ContextMenuInfo } from './core/types.js';
 export type { GraphHandle, GraphProps } from './react/shared.js';

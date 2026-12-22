@@ -1,4 +1,4 @@
-import type { GraphData, GraphLink, GraphNode, LinkData, NodeData } from './types.js';
+import type { AttachedNote, GraphData, GraphLink, GraphNode, GraphNote, LinkData, NodeData, NoteData } from './types.js';
 
 /** Deep copy of a JSON-serialisable value, so callers never share mutable state with the graph. */
 const cloneData = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -8,8 +8,17 @@ export function nodeToData(n: GraphNode): NodeData {
   if (n.kind) d.kind = n.kind;
   if (n.data) d.data = cloneData(n.data);
   if (n.weight !== undefined) d.weight = n.weight;
+  if (n.notes.length) d.notes = n.notes.map(noteToData);
   return d;
 }
+
+export function noteToData(note: GraphNote): NoteData {
+  const { text, offset } = note;
+  return offset ? { text, dx: Math.round(offset.x), dy: Math.round(offset.y) } : { text };
+}
+
+export const attachedNote = (note: GraphNote): AttachedNote =>
+  ({ node: note.owner.id, index: note.owner.notes.indexOf(note), ...noteToData(note) });
 
 export function linkToData(l: GraphLink): LinkData {
   const d: LinkData = { source: l.s.id, target: l.t.id };
@@ -22,6 +31,18 @@ export function linkToData(l: GraphLink): LinkData {
 
 /** Weights must be finite numbers; anything else means no weight. */
 export const validWeight = (w: unknown): number | undefined => (typeof w === 'number' && Number.isFinite(w) ? w : undefined);
+
+/** A note's offset from its data: both parts must be finite numbers, otherwise the note is placed automatically. */
+export const noteOffset = ({ dx, dy }: Pick<NoteData, 'dx' | 'dy'>): GraphNote['offset'] =>
+  (Number.isFinite(dx) && Number.isFinite(dy) ? { x: dx!, y: dy! } : null);
+
+function notesFromData(owner: GraphNode, notes: NoteData[] | undefined): GraphNote[] {
+  if (notes == null) return [];
+  if (!Array.isArray(notes) || notes.some(note => typeof note?.text !== 'string')) {
+    throw new Error('Node notes must be an array of { text, dx?, dy? }');
+  }
+  return notes.map(note => ({ owner, text: note.text, offset: noteOffset(note) }));
+}
 
 /** Graph model: nodes, links and the operations that keep them consistent. */
 export class Graph {
@@ -44,7 +65,9 @@ export class Graph {
         vx: 0, vy: 0, deg: 0,
         pinned: n.pinned ?? (n.x != null && n.y != null),
         weight: validWeight(n.weight),
+        notes: [],
       };
+      node.notes = notesFromData(node, n.notes);
       byId.set(node.id, node);
       return node;
     });
@@ -76,7 +99,7 @@ export class Graph {
     const node: GraphNode = {
       id: 'n' + Date.now() + Math.floor(Math.random() * 1000),
       label: 'New', group: linkTo ? linkTo.group : 0,
-      x: pos.x, y: pos.y, vx: 0, vy: 0, deg: 0, pinned: false,
+      x: pos.x, y: pos.y, vx: 0, vy: 0, deg: 0, pinned: false, notes: [],
     };
     this.nodes.push(node);
     if (linkTo) this.addLink(linkTo, node, directed);
@@ -105,6 +128,16 @@ export class Graph {
   removeNode(node: GraphNode): void {
     this.links.filter(l => l.s === node || l.t === node).forEach(l => this.removeLink(l));
     this.nodes = this.nodes.filter(n => n !== node);
+  }
+
+  addNote(owner: GraphNode, data: NoteData): GraphNote {
+    const note: GraphNote = { owner, text: data.text, offset: noteOffset(data) };
+    owner.notes.push(note);
+    return note;
+  }
+
+  removeNote(note: GraphNote): void {
+    note.owner.notes = note.owner.notes.filter(n => n !== note);
   }
 
   neighborsOf(node: GraphNode): Set<GraphNode> {

@@ -1,4 +1,4 @@
-import type { GraphLink, GraphNode } from '../core/types.js';
+import type { GraphLink, GraphNode, GraphNote } from '../core/types.js';
 import type { Viewport } from '../core/viewport.js';
 
 /** `touch` covers fingers on any device; mice and pens count as `mouse`. */
@@ -32,10 +32,11 @@ export type Cursor = 'grab' | 'grabbing' | 'pointer';
 export interface GestureHost {
   readonly viewport: Viewport;
   readOnly(): boolean;
+  pickNote(sx: number, sy: number): GraphNote | null;
   pickNode(sx: number, sy: number): GraphNode | null;
   pickEdge(sx: number, sy: number): GraphLink | null;
   selectedEdge(): GraphLink | null;
-  select(node: GraphNode | null, edge?: GraphLink | null): void;
+  select(node: GraphNode | null, edge?: GraphLink | null, note?: GraphNote | null): void;
   toggleSelected(node: GraphNode): void;
   selectInRect(a: Point, b: Point): void;
   addLink(a: GraphNode, b: GraphNode): void;
@@ -43,6 +44,9 @@ export interface GestureHost {
   dragTo(node: GraphNode, x: number, y: number): void;
   dragEnd(node: GraphNode): void;
   clickNode(node: GraphNode, sx: number, sy: number): void;
+  noteDragStart(note: GraphNote, x: number, y: number): void;
+  noteDragTo(note: GraphNote, x: number, y: number): void;
+  noteDragEnd(note: GraphNote): void;
   linkHandleDragStart(x: number, y: number, tolerance: number): boolean;
   linkDragStart(link: GraphLink, x: number, y: number): boolean;
   linkDragTo(x: number, y: number): void;
@@ -76,6 +80,7 @@ interface Press {
 
 type Active =
   | Press & { kind: 'node'; node: GraphNode; alone: boolean; toggle: boolean; dragging: boolean }
+  | Press & { kind: 'note'; note: GraphNote; dragging: boolean }
   | Press & { kind: 'link'; node: GraphNode }
   | Press & { kind: 'handle' }
   | Press & { kind: 'segment'; link: GraphLink; dragging: boolean }
@@ -101,6 +106,8 @@ export class Gesture {
   /** Last pointer position in world coordinates (the free end of a link being drawn). */
   pointer: Point = { x: 0, y: 0 };
 
+  /** Whether a hovering mouse is over a note (which covers any node below it). */
+  private overNote = false;
   private active: Active | null = null;
   private readonly down = new Map<number, Point>();
   private lastTap: { x: number; y: number; time: number } | null = null;
@@ -128,7 +135,7 @@ export class Gesture {
 
   get cursor(): Cursor {
     if (this.active && this.active.kind !== 'done') return 'grabbing';
-    return this.hover ? 'pointer' : 'grab';
+    return this.hover || this.overNote ? 'pointer' : 'grab';
   }
 
   pointerDown(p: PointerInput, mods: GestureOverrides = {}): void {
@@ -148,7 +155,10 @@ export class Gesture {
     const a = this.active;
     if (!a) {
       this.pointer = v.toWorld(p.x, p.y);
-      if (p.type === 'mouse') this.hover = h.pickNode(p.x, p.y);
+      if (p.type === 'mouse') {
+        this.overNote = !!h.pickNote(p.x, p.y);
+        this.hover = this.overNote ? null : h.pickNode(p.x, p.y);
+      }
       return;
     }
     if (a.kind === 'pinch') {
@@ -165,12 +175,17 @@ export class Gesture {
       if (a.kind === 'node') {
         a.dragging = true;
         h.dragStart(a.node, a.alone);
+      } else if (a.kind === 'note') {
+        const s = v.toWorld(a.start.x, a.start.y);
+        a.dragging = true;
+        h.noteDragStart(a.note, s.x, s.y);
       } else if (a.kind === 'segment') {
         const s = v.toWorld(a.start.x, a.start.y);
         a.dragging = h.linkDragStart(a.link, s.x, s.y);
       }
     }
     if (a.kind === 'node' && a.dragging) h.dragTo(a.node, w.x, w.y);
+    else if (a.kind === 'note' && a.dragging) h.noteDragTo(a.note, w.x, w.y);
     else if (a.kind === 'handle' || (a.kind === 'segment' && a.dragging)) h.linkDragTo(w.x, w.y);
     else if (a.kind === 'pan' && a.moved) { v.x = a.origin.x + p.x - a.start.x; v.y = a.origin.y + p.y - a.start.y; }
   }
@@ -216,6 +231,7 @@ export class Gesture {
     this.active = null;
     this.down.clear();
     this.hover = null;
+    this.overNote = false;
     this.lastTap = null;
   }
 
@@ -229,6 +245,13 @@ export class Gesture {
 
     if (tool === 'move' && !readOnly && h.selectedEdge() && h.linkHandleDragStart(w.x, w.y, HANDLE.hit[p.type] / v.k)) {
       this.active = { ...press, kind: 'handle' };
+      return;
+    }
+    // Notes can't be linked or box-selected: the other tools act on what is below them
+    const note = tool === 'move' ? h.pickNote(p.x, p.y) : null;
+    if (note) {
+      h.select(null, null, note);
+      this.active = { ...press, kind: 'note', note, dragging: false };
       return;
     }
     const node = h.pickNode(p.x, p.y);
@@ -264,6 +287,9 @@ export class Gesture {
         else h.clickNode(a.node, a.start.x, a.start.y);
         tap = true;
       }
+    } else if (a.kind === 'note') {
+      if (a.dragging) h.noteDragEnd(a.note);
+      else tap = drop;
     } else if (a.kind === 'link') {
       const target = drop && a.moved ? h.pickNode(a.last.x, a.last.y) : null;
       if (target) h.addLink(a.node, target);

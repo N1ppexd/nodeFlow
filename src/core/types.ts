@@ -17,6 +17,25 @@ export interface NodeData {
   pinned?: boolean;
   /** Numeric weight (cost, capacity, score...) for algorithms such as shortest path. Unset = no weight. */
   weight?: number;
+  /** Blocks of text attached to the node; they move with it. */
+  notes?: NoteData[];
+}
+
+/** A block of text attached to a node. It isn't part of the graph itself: links, physics, validation and runs ignore it. */
+export interface NoteData {
+  /** Wrapped to the note's width; `\n` starts a new line. */
+  text: string;
+  /** Offset of the note's centre from the node's centre, in world units. Without both, the note sits beside the node. */
+  dx?: number;
+  dy?: number;
+}
+
+/** A note together with where it is attached, as reported by selections and events. */
+export interface AttachedNote extends NoteData {
+  /** The node it belongs to. */
+  node: NodeId;
+  /** Its place in the node's `notes`. */
+  index: number;
 }
 
 export interface LinkData {
@@ -51,6 +70,15 @@ export interface GraphNode {
   deg: number;
   pinned: boolean;
   weight?: number;
+  notes: GraphNote[];
+}
+
+/** Internal note. Its position always follows from the owner's, so whatever moves the node moves the note. */
+export interface GraphNote {
+  owner: GraphNode;
+  text: string;
+  /** Offset from the owner's centre; null = placed beside the node automatically. */
+  offset: { x: number; y: number } | null;
 }
 
 export interface GraphLink {
@@ -65,6 +93,8 @@ export interface GraphLink {
 export interface Selection {
   node: NodeData | null;
   link: LinkData | null;
+  /** The selected note; its node is not selected at the same time. */
+  note: AttachedNote | null;
   /** Every selected node (more than one after a box or ctrl-click selection). `node` is the last one picked. */
   nodes: NodeData[];
 }
@@ -73,6 +103,7 @@ export interface Selection {
 export interface ContextMenuInfo {
   node: NodeData | null;
   link: LinkData | null;
+  note: AttachedNote | null;
   x: number;
   y: number;
   world: { x: number; y: number };

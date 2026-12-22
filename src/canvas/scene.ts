@@ -1,11 +1,13 @@
 import type { GraphLink, GraphNode, NodeId } from '../core/types.js';
 import { measureText } from '../core/text.js';
 import type { Editor, Point } from './editor.js';
+import { noteCards, noteTethers } from './note.js';
 
 /** What a draw command shows, so tests and other painters can find things without knowing the geometry. */
 export type SceneRole =
   | 'link' | 'arrow' | 'link-label' | 'run-path' | 'rubber-band'
   | 'node' | 'node-ring' | 'label' | 'weight' | 'data-dot'
+  | 'note' | 'note-text' | 'note-tether'
   | 'group' | 'marquee' | 'handle';
 
 export interface DrawStyle {
@@ -27,6 +29,8 @@ export interface DrawTag {
   node?: NodeId;
   /** Index of the link (in the graph's link order) this command belongs to. */
   link?: number;
+  /** Index of the note (among the notes of `node`) this command belongs to. */
+  note?: number;
 }
 
 /** One thing to draw, in world coordinates. The painter applies the view's pan and zoom. */
@@ -57,7 +61,7 @@ export interface SceneParts {
   overlay?(out: DrawCommand[]): void;
 }
 
-/** Builds the frame: links, the link being drawn, the flavour's nodes, then selection outlines, the selection box and the flavour's overlay. */
+/** Builds the frame: links, the link being drawn, the flavour's nodes, notes, then selection outlines, the selection box and the flavour's overlay. */
 export function buildScene(editor: Editor, parts: SceneParts): Scene {
   const out: DrawCommand[] = [];
   const { graph, selected, hover, linking, mouse } = editor;
@@ -65,6 +69,7 @@ export function buildScene(editor: Editor, parts: SceneParts): Scene {
   const theme = editor.theme;
   const focus = hover || selected;
   const near = focus ? graph.neighborsOf(focus) : new Set<GraphNode>();
+  const noteAlpha = (n: GraphNode) => (focus && !near.has(n) ? .25 : 1);
 
   graph.links.forEach((l, i) => {
     linkCommands(out, editor, parts, l, i, focus);
@@ -74,7 +79,9 @@ export function buildScene(editor: Editor, parts: SceneParts): Scene {
     out.push({ type: 'poly', points: [{ x: linking.x, y: linking.y }, { x: mouse.x, y: mouse.y }], role: 'rubber-band',
       stroke: theme.linking, lineWidth: 2 / k, dash: [6 / k, 4 / k], node: linking.id });
   }
+  noteTethers(out, editor, noteAlpha);
   parts.nodes(out, focus, near);
+  noteCards(out, editor, noteAlpha);
 
   for (const n of editor.group) {
     const { w, h } = editor.shape.size(n);

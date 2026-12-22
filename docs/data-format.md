@@ -42,6 +42,7 @@ Only `id` (nodes) and `source`/`target` (links) are required.
 | `x`, `y` | `number` | Position. `(0, 0)` starts in the middle of the view. |
 | `pinned` | `boolean` | Pinned nodes stay put: physics and `arrange` leave them alone. Default: `true` if the node has `x` and `y`. |
 | `weight` | `number` | See [Weights](#weights). |
+| `notes` | `{ text, dx?, dy? }[]` | Text attached to the node. See [Notes](#notes). |
 
 ### Link fields
 
@@ -90,6 +91,24 @@ Only `id` (nodes) and `source`/`target` (links) are required.
 - Non-numeric weights are dropped on load.
 - The library stores and shows weights; it doesn't run algorithms on them.
 
+### Notes
+
+A note is a block of text attached to a node, in both components. It moves with its node and is deleted with it.
+
+```json
+{ "id": "hotel", "notes": [{ "text": "Near the old town" }, { "text": "Book by May", "dx": 0, "dy": -60 }] }
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | `string` | Required. Wrapped automatically; `\n` starts a new line. |
+| `dx`, `dy` | `number` | Offset of the note's centre from the node's centre, in world units. Without both, the note sits beside the node, whatever size the node is drawn. |
+
+- Dragging a note sets its offset. Several notes without one stack downwards beside the node.
+- `arrange('tree')`, `arrange('radial')` and the flowchart's auto-layout leave room for notes. Physics (and `arrange('force')` or `'circle'`) doesn't.
+- Notes aren't part of the graph: they can't be linked, and validation and runs ignore them.
+- Anything other than an array of objects with a `text` string throws on load.
+
 ### Waypoints
 
 When you drag a flowchart link's route, its bend points are saved in `waypoints`:
@@ -129,6 +148,8 @@ Ask -> Start | No
 | `D = {"hp": 10}` | Node data, as JSON on one line |
 | `D [3]` | Node weight |
 | `D @ 0,0` | Fixed position (pins the node) |
+| `D ~ Some text` | Note attached to the node; repeat the line for more notes |
+| `D ~ Some text @ 0,-60` | Note at an offset from the node |
 | `# note` | Comment |
 
 ### Rules
@@ -137,7 +158,9 @@ Ask -> Start | No
 - A name is both the node's id and its title, until a `Name: Title` line sets the title. Ids from text are always strings.
 - A label or weight applies to the last link on its line.
 - A kind is the rest of the line after `::`, so it can be several words: `Guard :: enemy npc`. `A ::` with nothing after it sets no kind.
-- `#` starts a comment, except in a `= {json}` line, whose JSON may contain `#`.
+- `#` starts a comment, except in a `= {json}` line or a note, which may contain `#`.
+- A note is the rest of the line after ` ~ ` (with spaces around it). `\n` in it is a line break and `\\` a backslash.
+- A note without an offset whose text ends in `@ x,y` or `@` is written with a trailing ` @`, so it isn't read as one: `A ~ Meet @ 3,4 @`.
 - A title may end in `[n]`: `A: Pick [2]` is a title, not a weight.
 - A link label that ends in `[n]` is written with a trailing ` []`, so it isn't read as a weight: `A -> B | Pick [2] []`.
 
@@ -145,12 +168,12 @@ Ask -> Start | No
 
 | Kept | Lost (use JSON for these) |
 |---|---|
-| Ids, titles, kinds, `data` | Groups |
+| Ids, titles, kinds, `data`, notes | Groups |
 | Link direction and labels | Waypoints |
 | Weights | Positions of unpinned nodes |
 | Positions of pinned nodes | Number ids (they come back as strings) |
 
-`graphToText` writes the node lines first (titles, kinds, data, positions, weights), then one line per link, then any node not mentioned yet.
+`graphToText` writes the node lines first (titles, kinds, data, positions, weights, notes), then one line per link, then any node not mentioned yet.
 
 ### Errors
 
@@ -208,7 +231,7 @@ A flowchart can't show self-links, or two links between the same nodes unless th
 
 - **Start and end.** Mermaid and DOT use one terminator shape for both. On import, a terminator with only outgoing links becomes `start`, one with only incoming links becomes `end`, and any other becomes a plain step (undirected links count both ways). Check the kinds before validating or running the flowchart.
 - **Layout.** Direction hints (`LR`, `rankdir`, ...) are read but don't change the layout: `FlowChart` arranges unpositioned nodes top to bottom.
-- **Round trips lose things.** Export makes new ids, so original ids (and number versus string) are lost. The links, their direction, the displayed labels and the shapes survive. Positions, pins, waypoints, weights, groups, `data`, custom kinds and styles don't. Use JSON to keep everything.
+- **Round trips lose things.** Export makes new ids, so original ids (and number versus string) are lost. The links, their direction, the displayed labels and the shapes survive. Positions, pins, waypoints, weights, groups, `data`, notes, custom kinds and styles don't. Use JSON to keep everything.
 
 **In the demo:** in the **Data** panel, pick a format and select **Current as mermaid/dot** to export. In Flowchart mode, paste a diagram and select **Apply** to import. **Expand editor** opens a bigger editor for the same text. **Show data** can also show and copy Mermaid or DOT.
 
@@ -233,7 +256,8 @@ const { data, warnings } = loadFromAIText(modelReply);
 | `'flowchart'` | Arrows; one `start`, at least one `end`, `decision` with labelled branches, `io`; no weights |
 | `'mindmap'` | One `root` node and an undirected tree around it; no other kinds, no weights |
 
+- All three also describe [notes](#notes), so a model can put a longer explanation beside a node instead of in its title.
 - Don't know which type the user wants? `GRAPH_FORMAT_PROMPT` (the same as `graphFormatPrompt()`) covers all three.
 - Can't import the package? Copy the prompt text from the [guide](guide.md#system-prompts-for-ai).
-- `loadFromAIText` accepts the text format or JSON. First, `cleanAIText` removes what models tend to add: code fences, bullet and number markers, and prose arrows (`-->`, `=>`, `==>`, `→` become `->`; `<--`, `←` become `<-`).
-- Its warnings cover invalid JSON, links missing a node, and replies with no nodes.
+- `loadFromAIText` accepts the text format or JSON. First, `cleanAIText` removes what models tend to add: code fences, bullet and number markers, and prose arrows (`-->`, `=>`, `==>`, `→` become `->`; `<--`, `←` become `<-`). The text of notes is left as it is.
+- Its warnings cover invalid JSON, links missing a node, notes written on a link's line (`A -> B ~ text`), and replies with no nodes.

@@ -301,6 +301,22 @@ select.field { cursor: pointer; }
 .popup__head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .popup pre { margin: 0; padding: 10px; overflow: auto; font: 12px/1.45 var(--mono); user-select: text; }
 
+/* ---------- Note text field, laid over the note on the canvas ---------- */
+.note-editor {
+  position: fixed;
+  z-index: 10;
+  padding: .5em .8em;
+  line-height: 1.36;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  resize: none;
+  overflow: hidden;
+}
+
 /* ---------- Context menu ---------- */
 .menu-backdrop { position: fixed; inset: 0; z-index: 19; }
 .menu {

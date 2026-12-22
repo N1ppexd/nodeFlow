@@ -1,8 +1,23 @@
 import type { Graph } from '../core/graph.js';
 import { ROOT_KIND, type GraphNode } from '../core/types.js';
+import type { Reach } from '../canvas/note.js';
 
 const GAP_X = 70;
 const GAP_Y = 90;
+/** Least space between a note and other nodes and notes. */
+const NOTE_GAP = 16;
+
+/** What the tree layouts need to know about nodes. */
+export interface TreeLayoutOptions {
+  /** Nodes that stay where they are. */
+  skip?: (n: GraphNode) => boolean;
+  /** A node's own width, without its notes. */
+  width?: (n: GraphNode) => number;
+  /** How far a node and its notes reach from the node's centre. */
+  reach?: (n: GraphNode) => Reach;
+}
+
+const NO_REACH: Reach = { left: 0, right: 0, top: 0, bottom: 0 };
 
 export { ROOT_KIND };
 
@@ -70,20 +85,31 @@ export function treeDescendants(graph: Graph, node: GraphNode): GraphNode[] {
  * Roots are nodes marked with kind `root`, then nodes without incoming directed links, then the best-connected node of each component;
  * links that don't belong to the spanning tree are simply drawn across.
  */
-export function treeLayout(
-  graph: Graph, skip: (n: GraphNode) => boolean = () => false, width: (n: GraphNode) => number = () => 0,
-): void {
+export function treeLayout(graph: Graph, { skip = () => false, reach = () => NO_REACH }: Omit<TreeLayoutOptions, 'width'> = {}): void {
   const { roots, children } = spanningForest(graph);
+  const rowY = treeRows(roots, children, reach);
 
   const placeTree = (root: GraphNode, offset: number): number => {
     let next = offset;
+    const shift = (n: GraphNode, by: number) => {
+      if (!skip(n)) n.x += by;
+      for (const k of children.get(n)!) shift(k, by);
+    };
     const walk = (n: GraphNode, depth: number): number => {
-      const kids = children.get(n)!;
+      const kids = children.get(n)!, start = next;
       const xs = kids.map(k => walk(k, depth + 1));
+      const { left, right } = reach(n);
       let x: number;
-      if (xs.length) x = (xs[0] + xs[xs.length - 1]) / 2;
-      else { const slot = width(n) + GAP_X; x = next + slot / 2; next += slot; }
-      if (!skip(n)) { n.x = x; n.y = depth * GAP_Y; n.vx = n.vy = 0; }
+      if (xs.length) {
+        x = (xs[0] + xs[xs.length - 1]) / 2;
+        if (n.notes.length) {
+          // A parent sits over its children, but its notes may hang out past them on either side
+          const by = Math.max(0, start + GAP_X / 2 + left - x);
+          if (by) { for (const k of kids) shift(k, by); x += by; next += by; }
+          next = Math.max(next, x + right + GAP_X / 2);
+        }
+      } else { x = next + GAP_X / 2 + left; next = x + right + GAP_X / 2; }
+      if (!skip(n)) { n.x = x; n.y = rowY[depth]; n.vx = n.vy = 0; }
       return x;
     };
     walk(root, 0);
@@ -94,15 +120,35 @@ export function treeLayout(
   for (const root of roots) offset = placeTree(root, offset) + GAP_X;
 }
 
+/** Height of each row of the tree: evenly spaced, with more room below or above rows whose notes need it. */
+function treeRows(roots: GraphNode[], children: Map<GraphNode, GraphNode[]>, reach: (n: GraphNode) => Reach): number[] {
+  const rows: number[] = [];
+  let row = roots, above: GraphNode[] = [];
+  while (row.length) {
+    const noted = [...above, ...row].some(n => n.notes.length);
+    const needed = noted ? Math.max(...above.map(n => reach(n).bottom), 0) + Math.max(...row.map(n => reach(n).top)) + NOTE_GAP : 0;
+    rows.push(rows.length ? rows[rows.length - 1] + Math.max(GAP_Y, needed) : 0);
+    above = row;
+    row = row.flatMap(n => children.get(n)!);
+  }
+  return rows;
+}
+
 const RADIAL_STEP = 140;
+
+/** A node on its ring, relative to the root, with the room it needs. */
+interface Placed { x: number; y: number; reach: Reach; noted: boolean }
+
+/** Whether two nodes come too close because of a note on either of them. */
+const notesClash = (a: Placed, b: Placed): boolean => (a.noted || b.noted)
+  && a.x + a.reach.right + NOTE_GAP > b.x - b.reach.left && b.x + b.reach.right + NOTE_GAP > a.x - a.reach.left
+  && a.y + a.reach.bottom + NOTE_GAP > b.y - b.reach.top && b.y + b.reach.bottom + NOTE_GAP > a.y - a.reach.top;
 
 /**
  * Lays the graph out radially: each root sits in the middle of its own area, its children are spread evenly around it,
  * and deeper nodes fan out inside their parent's sector, away from the root. Uses the same spanning forest as `treeLayout`.
  */
-export function radialLayout(
-  graph: Graph, skip: (n: GraphNode) => boolean = () => false, width: (n: GraphNode) => number = () => 0,
-): void {
+export function radialLayout(graph: Graph, { skip = () => false, width = () => 0, reach = () => NO_REACH }: TreeLayoutOptions = {}): void {
   const { roots, children } = spanningForest(graph);
   const leaves = new Map<GraphNode, number>();
   const countLeaves = (n: GraphNode): number => {
@@ -131,8 +177,12 @@ export function radialLayout(
     };
     place(root, 0, -Math.PI / 2, 3 * Math.PI / 2, true);
 
-    // Each ring is pushed out until neighbouring nodes at that depth no longer overlap.
+    const on = (n: GraphNode, r: number): Placed =>
+      ({ x: Math.cos(angle.get(n)!) * r, y: Math.sin(angle.get(n)!) * r, reach: reach(n), noted: n.notes.length > 0 });
+
+    // Each ring is pushed out until neighbouring nodes at that depth no longer overlap, and their notes don't either.
     const radius: number[] = [0];
+    const placed = [on(root, 0)];
     for (let d = 1; d < levels.length; d++) {
       let r = radius[d - 1] + RADIAL_STEP;
       const ring = [...levels[d]].sort((a, b) => angle.get(a)! - angle.get(b)!);
@@ -143,10 +193,17 @@ export function radialLayout(
         if (gap <= 0) gap += 2 * Math.PI;
         r = Math.max(r, (width(n) / 2 + width(next) / 2 + GAP_X / 2) / gap);
       });
+      let here = ring.map(n => on(n, r));
+      while (here.some((a, i) => placed.some(b => notesClash(a, b)) || here.some((b, j) => j > i && notesClash(a, b)))) {
+        r = Math.max(r + 10, r * 1.03);
+        here = ring.map(n => on(n, r));
+      }
+      placed.push(...here);
       radius[d] = r;
     }
 
-    const extent = radius[radius.length - 1] + (width(root) + GAP_X) / 2;
+    const extent = Math.max(radius[radius.length - 1] + (width(root) + GAP_X) / 2,
+      ...placed.filter(p => p.noted).map(p => Math.max(p.x + p.reach.right, p.reach.left - p.x) + GAP_X / 2));
     const cx = offset + extent;
     levels.forEach((ring, d) => {
       for (const n of ring) {

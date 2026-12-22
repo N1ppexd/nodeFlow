@@ -1,4 +1,5 @@
 import { Editor } from '../canvas/editor.js';
+import { reachOf } from '../canvas/note.js';
 import type { DrawCommand } from '../canvas/scene.js';
 import { forceNodeColor, forceNodes } from './scene.js';
 import type { GraphData, GraphNode, NodeId } from '../core/types.js';
@@ -43,10 +44,11 @@ export class ForceEditor extends Editor {
   arrange(requested: ArrangeLayout = 'force'): void {
     const layout = requested === 'auto' ? autoLayout(this.graph) : requested;
     const nodes = this.graph.nodes.filter(n => !n.pinned);
+    const tree = { skip: (n: GraphNode) => n.pinned, width: (n: GraphNode) => this.shape.size(n).w, reach: (n: GraphNode) => reachOf(n, this.shape) };
     if (layout === 'tree') {
-      treeLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
+      treeLayout(this.graph, tree);
     } else if (layout === 'radial') {
-      radialLayout(this.graph, n => !!n.pinned, n => this.shape.size(n).w);
+      radialLayout(this.graph, tree);
     } else if (layout === 'circle') {
       const r = Math.max(90, nodes.length * 26 / (2 * Math.PI));
       nodes.forEach((n, i) => {

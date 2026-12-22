@@ -6,7 +6,7 @@ import { Section } from './ui';
 
 // Edits the current selection through the handle (updateNode, labelSelectedEdge, weightSelected, ...)
 export function SelectedPanel({ mode, api, selection }: { mode: Mode; api: GraphHandle | null; selection: Selection }) {
-  const { node, link } = selection;
+  const { node, link, note } = selection;
   const [dataText, setDataText] = useState('');
   const [dataError, setDataError] = useState<string | null>(null);
 
@@ -64,6 +64,7 @@ export function SelectedPanel({ mode, api, selection }: { mode: Mode; api: Graph
               </select>
             </label>
           )}
+          <button className="btn" onClick={() => { api?.addNote(node.id); api?.editSelectedNote(); }}>Add note</button>
           <label className="field-label">Data (JSON object)
             <textarea className="field" spellCheck={false} rows={4} value={dataText}
               placeholder={'{ "hp": 10, "tags": ["boss"] }'}
@@ -71,6 +72,13 @@ export function SelectedPanel({ mode, api, selection }: { mode: Mode; api: Graph
           </label>
           {dataError && <p className="form-error">{dataError}</p>}
           <button className="btn btn--primary" onClick={applyNodeData}>Apply data</button>
+        </>
+      ) : note ? (
+        <>
+          <label className="field-label">Note on {note.node}
+            <textarea className="field" rows={4} value={note.text} onChange={e => api?.editSelectedNote(e.target.value)} />
+          </label>
+          <button className="btn btn--danger" onClick={() => api?.deleteSelected()}>Delete note</button>
         </>
       ) : link ? (
         <>

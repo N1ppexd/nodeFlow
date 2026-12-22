@@ -11,7 +11,9 @@ Trip - Packing
 Flights - Book outbound
 Flights - Book return
 Packing - Clothes
-Packing - Passport`;
+Packing - Passport
+Hotel ~ Near the old town,\\nbreakfast included
+Passport ~ Check the expiry date!`;
 
 // Flowchart node kinds offered in the Kind dropdown ('' = plain process box)
 export const KINDS: [string, string][] = [['', 'Process'], ['start', 'Start'], ['end', 'End'], ['decision', 'Decision'], ['io', 'Input / output']];

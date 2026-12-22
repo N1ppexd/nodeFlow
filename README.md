@@ -6,6 +6,7 @@ An interactive node graph editor for React: thin React components on a canvas co
 - **FlowChart**: shaped nodes, labelled and routed links, auto-layout, validation, and a step-by-step runner.
 - Both share a data model with arbitrary JSON node data and a compact text format.
 - Export graphs as Mermaid or DOT, and import a documented subset of either into flowcharts.
+- Notes: text attached to a node that moves with it, for mind maps and comments on a chart.
 - Undo and redo (Ctrl+Z, Ctrl+Shift+Z) for every edit and layout change.
 - Works with mouse, keyboard and touch: pinch to zoom, long press for the context menu, and a `tool` prop for drawing links or box-selecting without modifier keys.
 
@@ -30,10 +31,10 @@ Try the [live demo](https://n1ppexd.github.io/nodeFlow/) for both NodeGraph and 
 </details>
 
 <details>
-<summary><b>Mind map</b>: a NodeGraph with a root node, arranged radially around it.</summary>
+<summary><b>Mind map</b>: a NodeGraph with a root node, arranged radially around it, with notes attached to two nodes.</summary>
 <br>
 
-<img src="docs/images/demo-mind-map.png" alt="The Mind map tab: Trip in the middle with Flights, Hotel and Packing around it, and their children further out" width="100%">
+<img src="docs/images/demo-mind-map.png" alt="The Mind map tab: Trip in the middle with Flights, Hotel and Packing around it, their children further out, and notes beside Hotel and Passport" width="100%">
 
 </details>
 

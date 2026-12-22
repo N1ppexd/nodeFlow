@@ -169,7 +169,9 @@ One statement per line:
   A: Display title   give node A a title (ids should be short, without spaces)
   A :: kind          set node A's kind (the rest of the line)
   A = {"key": 1}     attach JSON data to node A (single line)
+  A ~ Longer text    note shown beside node A (always its own line; \n breaks the line)
 Every node must be connected to something.
+Notes are optional. Keep titles short and put a detail or explanation in a note where it helps, instead of adding a node for it.
 
 Create a node graph.
 Use directed (->) or undirected (-) links as fits the description.
@@ -182,6 +184,7 @@ Example:
   Mine - Cave [3]
   Town :: settlement
   Cave = {"loot": "gold"}
+  Mine ~ Closed at night, so travel by day
 ```
 
 ### Flowchart
@@ -197,7 +200,9 @@ One statement per line:
   A: Display title   give node A a title (ids should be short, without spaces)
   A :: kind          set node A's kind (the rest of the line)
   A = {"key": 1}     attach JSON data to node A (single line)
+  A ~ Longer text    note shown beside node A (always its own line; \n breaks the line)
 Every node must be connected to something.
+Notes are optional. Keep titles short and put a detail or explanation in a note where it helps, instead of adding a node for it.
 
 Create a flowchart.
 Use directed links (->).
@@ -213,6 +218,7 @@ Example:
   Ask: Ask again
   Ask :: io
   Ask -> Check
+  Ask ~ Say which field was wrong
   Save :: end
 ```
 
@@ -229,7 +235,9 @@ One statement per line:
   A: Display title   give node A a title (ids should be short, without spaces)
   A :: kind          set node A's kind (the rest of the line)
   A = {"key": 1}     attach JSON data to node A (single line)
+  A ~ Longer text    note shown beside node A (always its own line; \n breaks the line)
 Every node must be connected to something.
+Notes are optional. Keep titles short and put a detail or explanation in a note where it helps, instead of adding a node for it.
 
 Create a mind map.
 Exactly one node has kind "root": the central topic. Every other node is connected as a tree outward from it with undirected links (-), one parent per node.
@@ -241,6 +249,7 @@ Example:
   Flights - Book outbound
   Flights - Book return
   Packing - Passport
+  Passport ~ Must be valid for six months after the trip
 ```
 
 ## Developing locally
@@ -268,9 +277,12 @@ Keyboard shortcuts work while the canvas has focus (click it first).
 | Zoom | mouse wheel |
 | Add a node | double-click the background |
 | Draw a link | Shift+drag from one node to another |
-| Select | click a node or link |
+| Select | click a node, link or note |
+| Add a [note](data-format.md#notes) to the selected node | N |
+| Move a note | drag it (it keeps its new offset from the node) |
+| Edit a note | double-click it, or select it and press F2 |
 | Select several | Ctrl/Cmd+click toggles a node, Ctrl/Cmd+drag on the background box-selects, Ctrl/Cmd+A selects all, Esc clears |
-| Delete | Delete or Backspace removes the selected link, or every selected node |
+| Delete | Delete or Backspace removes the selected link or note, or every selected node |
 | Rename the selected node | F2 |
 | Weight of the selected link (or node) | W (NodeGraph only) |
 | Arrow on the selected link on/off | D |

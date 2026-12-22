@@ -137,7 +137,7 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
 
   const placeholder = definitionFormat === 'mermaid' ? 'flowchart TB\nA([Start]) --> B{Ready?}\nB -->|Yes| C([Done])'
     : definitionFormat === 'dot' ? 'digraph {\n  A [label="Start", shape=oval];\n  A -> B [label="Next"];\n}'
-      : 'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nA @ 0,0   (fixed position)';
+      : 'A - B\nB -> C | Yes\nD: Title text\nD :: decision\nD = {"hp": 10}\nD ~ A note beside the node\nA @ 0,0   (fixed position)';
   const importDisabled = !canImport(definitionFormat, mode === 'flowchart');
 
 
@@ -152,7 +152,7 @@ export function DataPanel({ mode, api, json, setJson, stringify, render }: {
       </p>
       {copyStatus?.mode === mode && <p className={copyStatus.error ? 'form-error' : 'hint-text'} role="status">{copyStatus.message}</p>}
       {formatSelector('Data format')}
-      <textarea className="field" spellCheck={false} rows={6} value={definition}
+      <textarea className="field" spellCheck={false} rows={7} value={definition}
         onChange={e => setDefinition(e.target.value)}
         placeholder={placeholder} />
       <button className="btn" onClick={() => { editorDialog.current?.showModal(); expandedInput.current?.focus(); }}>

@@ -1,7 +1,11 @@
-import { Graph, linkToData, nodeToData, validWeight } from '../core/graph.js';
-import type { ContextMenuInfo, GraphData, GraphLink, GraphNode, NodeData, NodeId, Selection } from '../core/types.js';
+import { escapeLines, unescapeLines } from '../core/format.js';
+import { attachedNote, Graph, linkToData, nodeToData, noteOffset, noteToData, validWeight } from '../core/graph.js';
+import type {
+  AttachedNote, ContextMenuInfo, GraphData, GraphLink, GraphNode, GraphNote, NodeData, NodeId, NoteData, Selection,
+} from '../core/types.js';
 import { Viewport } from '../core/viewport.js';
 import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture.js';
+import { noteBox, noteHit, reachOf } from './note.js';
 import { buildScene, type DrawCommand, type Scene } from './scene.js';
 import { DARK_THEME, type Theme } from './theme.js';
 
@@ -28,8 +32,8 @@ export interface NodeShape {
 }
 
 /**
- * What a commit changed: `edit` = graph structure or metadata (nodes, links, labels, kinds, data, weights, direction, root);
- * `layout` = only positions, link routes (waypoints) or pins.
+ * What a commit changed: `edit` = graph structure or metadata (nodes, links, labels, kinds, data, weights, direction, notes, root);
+ * `layout` = only positions (of nodes or notes), link routes (waypoints) or pins.
  */
 export type CommitKind = 'edit' | 'layout';
 
@@ -61,8 +65,21 @@ export interface EditorEvents {
   selection: Selection;
   /** A node was clicked (pressed and released without dragging). x/y are canvas pixel coordinates. */
   nodeclick: { node: NodeData; x: number; y: number };
+  /** A note's text should be edited (double-click, F2, N). While something listens, the editor doesn't prompt for the text itself. */
+  noteedit: { note: AttachedNote; rect: NoteRect };
   /** The canvas was right-clicked. The browser's own menu is only suppressed while something listens. */
   contextmenu: ContextMenuInfo;
+}
+
+/** Where a note is drawn, in canvas pixels, e.g. for putting a text field over it. `scale` is the zoom: note text is 11px times this. */
+export interface NoteRect { x: number; y: number; width: number; height: number; scale: number }
+
+/** Fields of a note that can be edited. */
+export interface NotePatch {
+  text?: string;
+  /** Offset from the node's centre. `null` for both puts the note back beside the node. */
+  dx?: number | null;
+  dy?: number | null;
 }
 
 /** Fields of a node that can be edited after creation. `null` clears kind or data. */
@@ -85,6 +102,7 @@ export abstract class Editor {
 
   selected: GraphNode | null = null;
   selectedEdge: GraphLink | null = null;
+  selectedNote: GraphNote | null = null;
   /** Nodes selected together (two or more); empty when at most one node is selected. */
   group = new Set<GraphNode>();
   /** Whether nodes and links can carry weights. Flowcharts turn this off. */
@@ -105,10 +123,11 @@ export abstract class Editor {
   private readonly gesture = new Gesture({
     viewport: this.viewport,
     readOnly: () => this.readOnly,
+    pickNote: (sx, sy) => this.pickNote(sx, sy),
     pickNode: (sx, sy) => this.pickNode(sx, sy),
     pickEdge: (sx, sy) => this.pickEdge(sx, sy),
     selectedEdge: () => this.selectedEdge,
-    select: (node, edge) => this.select(node, edge),
+    select: (node, edge, note) => this.select(node, edge, note),
     toggleSelected: node => this.toggleSelected(node),
     selectInRect: (a, b) => this.selectInRect(a, b),
     addLink: (a, b) => this.addLink(a, b),
@@ -116,6 +135,9 @@ export abstract class Editor {
     dragTo: (node, x, y) => this.dragTo(node, x, y),
     dragEnd: node => this.dragEnd(node),
     clickNode: (node, sx, sy) => this.clickNode(node, sx, sy),
+    noteDragStart: (note, x, y) => this.noteDragStart(note, x, y),
+    noteDragTo: (note, x, y) => this.noteDragTo(note, x, y),
+    noteDragEnd: () => this.noteDragEnd(),
     linkHandleDragStart: (x, y, tolerance) => this.linkHandleDragStart(x, y, tolerance),
     linkDragStart: (link, x, y) => this.linkDragStart(link, x, y),
     linkDragTo: (x, y) => this.linkDragTo(x, y),
@@ -150,7 +172,7 @@ export abstract class Editor {
   get marquee(): { x0: number; y0: number; x1: number; y1: number } | null { return this.gesture.marquee; }
 
   private listeners: { [K in keyof EditorEvents]: Set<(payload: EditorEvents[K]) => void> } = {
-    change: new Set(), selection: new Set(), nodeclick: new Set(), contextmenu: new Set(),
+    change: new Set(), selection: new Set(), nodeclick: new Set(), noteedit: new Set(), contextmenu: new Set(),
   };
 
   on<K extends keyof EditorEvents>(event: K, fn: (payload: EditorEvents[K]) => void): () => void {
@@ -249,11 +271,13 @@ export abstract class Editor {
     try {
       this.batch(() => {
         const nodes = new Set(this.selectedNodes().map(n => n.id)), edge = this.selectedEdge && this.linkKey(this.selectedEdge);
+        const note = this.selectedNote && attachedNote(this.selectedNote);
         this.restoreData(entry.data);
         this.gesture.reset();
         // Graph objects are new: keep the selection by id
         const link = edge ? this.graph.links.find(l => this.linkKey(l) === edge) ?? null : null;
         if (link) this.select(null, link);
+        else if (note) this.select(null, null, this.findNote(note.node, note.index));
         else this.selectNodes(this.graph.nodes.filter(n => nodes.has(n.id)));
         this.emitSelection();
         this.relayout(.3);
@@ -283,6 +307,7 @@ export abstract class Editor {
     return {
       node: this.selected ? nodeToData(this.selected) : null,
       link: this.selectedEdge ? linkToData(this.selectedEdge) : null,
+      note: this.selectedNote ? attachedNote(this.selectedNote) : null,
       nodes: this.selectedNodes().map(nodeToData),
     };
   }
@@ -292,11 +317,13 @@ export abstract class Editor {
     return this.group.size ? [...this.group] : this.selected ? [this.selected] : [];
   }
 
-  select(node: GraphNode | null, edge: GraphLink | null = null): void {
-    if (node === this.selected && edge === this.selectedEdge && !this.group.size) return;
+  /** Selects one node, link or note, or nothing. */
+  select(node: GraphNode | null, edge: GraphLink | null = null, note: GraphNote | null = null): void {
+    if (node === this.selected && edge === this.selectedEdge && note === this.selectedNote && !this.group.size) return;
     this.group.clear();
     this.selected = node;
     this.selectedEdge = edge;
+    this.selectedNote = note;
     this.emitSelection();
   }
 
@@ -306,6 +333,7 @@ export abstract class Editor {
     this.group = new Set(nodes);
     this.selected = nodes[nodes.length - 1];
     this.selectedEdge = null;
+    this.selectedNote = null;
     this.emitSelection();
   }
 
@@ -333,14 +361,17 @@ export abstract class Editor {
   /** Reports a right-click; first selects what is under the pointer unless it is already part of the selection. */
   contextMenu(sx: number, sy: number): boolean {
     if (!this.hasListeners('contextmenu')) return false;
-    const node = this.pickNode(sx, sy);
-    const edge = node ? null : this.pickEdge(sx, sy);
-    if (node && !this.selectedNodes().includes(node)) this.select(node);
+    const note = this.pickNote(sx, sy);
+    const node = note ? null : this.pickNode(sx, sy);
+    const edge = note || node ? null : this.pickEdge(sx, sy);
+    if (note) this.select(null, null, note);
+    else if (node && !this.selectedNodes().includes(node)) this.select(node);
     else if (edge && edge !== this.selectedEdge) this.select(null, edge);
     else if (!node && !edge) this.select(null);
     this.emit('contextmenu', {
       node: node ? nodeToData(node) : null,
       link: edge ? linkToData(edge) : null,
+      note: note ? attachedNote(note) : null,
       x: sx, y: sy,
       world: this.viewport.toWorld(sx, sy),
     });
@@ -366,9 +397,9 @@ export abstract class Editor {
     if (!this.graph.nodes.length || !v.width) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const n of this.graph.nodes) {
-      const { w, h } = this.shape.size(n);
-      minX = Math.min(minX, n.x - w / 2); maxX = Math.max(maxX, n.x + w / 2);
-      minY = Math.min(minY, n.y - h / 2); maxY = Math.max(maxY, n.y + h / 2);
+      const { left, right, top, bottom } = reachOf(n, this.shape);
+      minX = Math.min(minX, n.x - left); maxX = Math.max(maxX, n.x + right);
+      minY = Math.min(minY, n.y - top); maxY = Math.max(maxY, n.y + bottom);
     }
     const fit = Math.min((v.width - 2 * padding) / (maxX - minX), (v.height - 2 * padding) / (maxY - minY));
     v.k = Math.min(1.5, Math.max(.1, fit));
@@ -391,13 +422,13 @@ export abstract class Editor {
     this.commit('edit');
   }
 
-  /** Changes a node's title, kind or data. Fields left out of the patch are unchanged. */
   /** The colour node `id` is drawn in right now (theme, kind, group and appearance settings applied), or null if there is no such node. */
   nodeColor(id: NodeId): string | null {
     const node = this.graph.nodes.find(n => n.id === id);
     return node ? this.colorOf(node) : null;
   }
 
+  /** Changes a node's title, kind or data. Fields left out of the patch are unchanged. */
   updateNode(id: NodeId, patch: NodePatch): void {
     const node = this.graph.nodes.find(n => n.id === id);
     if (this.readOnly || !node) return;
@@ -407,6 +438,67 @@ export abstract class Editor {
     if (patch.weight !== undefined && this.supportsWeights) node.weight = validWeight(patch.weight);
     if (node === this.selected) this.emitSelection();
     this.commit('edit');
+  }
+
+  private findNote(node: NodeId, index: number): GraphNote | null {
+    return this.graph.nodes.find(n => n.id === node)?.notes[index] ?? null;
+  }
+
+  /** Attaches a note to a node and selects it. Without an offset it is placed beside the node. */
+  addNote(node: NodeId, note: NoteData = { text: 'New note' }): void {
+    const owner = this.graph.nodes.find(n => n.id === node);
+    if (this.readOnly || !owner) return;
+    this.batch(() => {
+      this.select(null, null, this.graph.addNote(owner, note));
+      this.commit('edit');
+    });
+  }
+
+  /** Changes the text or offset of a node's note, given its place in the node's `notes`. Fields left out of the patch are unchanged. */
+  updateNote(node: NodeId, index: number, patch: NotePatch): void {
+    const note = this.findNote(node, index);
+    if (this.readOnly || !note) return;
+    const before = noteToData(note);
+    if (patch.text !== undefined) note.text = patch.text;
+    if (patch.dx !== undefined || patch.dy !== undefined) {
+      const { dx = before.dx, dy = before.dy } = patch;
+      note.offset = noteOffset({ dx: dx ?? undefined, dy: dy ?? undefined });
+    }
+    if (note === this.selectedNote) this.emitSelection();
+    this.commit(patch.text === undefined ? 'layout' : 'edit');
+  }
+
+  /** Removes a note from its node. */
+  removeNote(node: NodeId, index: number): void {
+    const note = this.findNote(node, index);
+    if (this.readOnly || !note) return;
+    this.batch(() => {
+      this.graph.removeNote(note);
+      if (note === this.selectedNote) this.select(null);
+      else if (this.selectedNote?.owner === note.owner) this.emitSelection(); // its index may have changed
+      this.commit('edit');
+    });
+  }
+
+  /**
+   * Sets the text of the selected note. Without `text` it asks for one: through `noteedit` listeners if there are any,
+   * otherwise via promptText, where `\n` stands for a line break and an empty answer removes the note.
+   */
+  editSelectedNote(text?: string): void {
+    const note = this.selectedNote;
+    if (this.readOnly || !note) return;
+    const { node, index } = attachedNote(note);
+    if (text !== undefined) { this.updateNote(node, index, { text }); return; }
+    if (this.hasListeners('noteedit')) {
+      const { x, y, w, h } = noteBox(note, this.shape), k = this.viewport.k;
+      const corner = this.viewport.toScreen(x - w / 2, y - h / 2);
+      this.emit('noteedit', { note: attachedNote(note), rect: { ...corner, width: w * k, height: h * k, scale: k } });
+      return;
+    }
+    const answer = this.promptText('Note (\\n starts a new line):', escapeLines(note.text));
+    if (answer === null) return;
+    if (answer.trim()) this.updateNote(node, index, { text: unescapeLines(answer) });
+    else this.removeNote(node, index);
   }
 
   /** Renames the selected node; asks via promptText when no label is given. */
@@ -476,6 +568,10 @@ export abstract class Editor {
     if (this.selectedEdge) {
       this.graph.removeLink(this.selectedEdge);
       this.select(null);
+    } else if (this.selectedNote) {
+      const { node, index } = attachedNote(this.selectedNote);
+      this.removeNote(node, index);
+      return; // the graph's structure is the same, so there is nothing to lay out again
     } else if (this.selectedNodes().length) {
       this.selectedNodes().forEach(n => this.graph.removeNode(n));
       this.gesture.hover = null;
@@ -513,6 +609,30 @@ export abstract class Editor {
     this.dragMoved = true;
   }
 
+  private noteGrab: Point = { x: 0, y: 0 };
+
+  /** A note drag began at a world position; the note keeps its place under the pointer. */
+  protected noteDragStart(note: GraphNote, x: number, y: number): void {
+    const box = noteBox(note, this.shape);
+    this.dragMoved = false;
+    this.noteGrab = { x: box.x - x, y: box.y - y };
+  }
+
+  protected noteDragTo(note: GraphNote, x: number, y: number): void {
+    note.offset = { x: x + this.noteGrab.x - note.owner.x, y: y + this.noteGrab.y - note.owner.y };
+    this.dragMoved = true;
+  }
+
+  /** A note drag finished; reports the new offset as a layout change. */
+  protected noteDragEnd(): void {
+    if (!this.dragMoved) return;
+    this.dragMoved = false;
+    this.batch(() => {
+      this.emitSelection();
+      this.commit('layout');
+    });
+  }
+
   /** Optional link-segment dragging: return true to take the drag. Only called when editing is allowed. */
   protected linkDragStart(_link: GraphLink, _x: number, _y: number): boolean { return false; }
   protected linkDragTo(_x: number, _y: number): void {}
@@ -520,9 +640,15 @@ export abstract class Editor {
   /** Begins dragging the selected link's endpoint handle within `tolerance` (world units) of the point, if supported. */
   protected linkHandleDragStart(_x: number, _y: number, _tolerance: number): boolean { return false; }
 
-  /** Double tap or double-click at a view position: by default adds a node on empty space. */
+  /** Double tap or double-click at a view position: edits a note, or by default adds a node on empty space. */
   protected doubleClick(sx: number, sy: number): void {
     if (this.readOnly) return;
+    const note = this.pickNote(sx, sy);
+    if (note) {
+      this.select(null, null, note);
+      this.editSelectedNote();
+      return;
+    }
     const n = this.pickNode(sx, sy);
     if (n) this.nodeDoubleClick(n);
     else this.addNode(this.viewport.toWorld(sx, sy));
@@ -543,12 +669,21 @@ export abstract class Editor {
     switch (key) {
       case 'Delete': case 'Backspace': this.deleteSelected(); return true;
       case 'Escape': this.select(null); return true;
-      case 'F2': this.renameSelected(); return true;
+      case 'F2': if (this.selectedNote) this.editSelectedNote(); else this.renameSelected(); return true;
+      case 'n': case 'N': this.newNote(); return true;
       case 'w': case 'W': this.weightSelected(); return true;
       case 'd': case 'D': this.toggleDirected(); return true;
       case 'r': case 'R': this.reverseSelectedEdge(); return true;
       default: return false;
     }
+  }
+
+  /** Adds a note to the selected node (or next to the selected note) and asks for its text. */
+  private newNote(): void {
+    const owner = this.selected ?? this.selectedNote?.owner;
+    if (this.readOnly || !owner) return;
+    this.addNote(owner.id);
+    this.editSelectedNote();
   }
 
   // ---- Drawing: the editor describes each frame as a scene; a painter draws it ----
@@ -578,6 +713,19 @@ export abstract class Editor {
   protected sceneOverlay(_out: DrawCommand[]): void {}
 
   // ---- Picking ----
+
+  /** The topmost note at a view position; notes are drawn above nodes. */
+  pickNote(sx: number, sy: number): GraphNote | null {
+    const w = this.viewport.toWorld(sx, sy);
+    const { nodes } = this.graph;
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const { notes } = nodes[i];
+      for (let j = notes.length - 1; j >= 0; j--) {
+        if (noteHit(noteBox(notes[j], this.shape), w)) return notes[j];
+      }
+    }
+    return null;
+  }
 
   pickNode(sx: number, sy: number): GraphNode | null {
     const w = this.viewport.toWorld(sx, sy);

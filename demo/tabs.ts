@@ -12,12 +12,13 @@ const COMMON_SHORTCUTS: [string, string][] = [
   ['Ctrl + Shift + Z / Ctrl + Y', 'Redo'],
   ['Esc', 'Clear selection'],
   ['Delete', 'Remove selection'],
-  ['F2', 'Rename node'],
+  ['F2', 'Rename node / edit note'],
+  ['N', 'Add a note to the selected node'],
   ['D', 'Toggle arrow'],
   ['R', 'Reverse edge'],
   ['Wheel', 'Zoom'],
-  ['Drag', 'Move node / pan'],
-  ['Double-click', 'Pin node (force) or rename (flowchart); add node on empty space'],
+  ['Drag', 'Move node or note / pan'],
+  ['Double-click', 'Pin node (force) or rename (flowchart); edit note; add node on empty space'],
 ];
 
 export interface GraphTab {
