@@ -3,6 +3,7 @@ import {
   FlowChart, NodeGraph, randomGraphData, DEFAULT_FORCES,
   type FlowChartHandle, type NodeGraphHandle, type FlowIssue, type RunState, type GraphData, type GraphHandle,
   type NodeData, type NodeId, type Selection, type ContextMenuInfo, type LinkStyle, type CommitKind,
+  type AttachedNote, type NoteRect,
 } from '../src';
 import { type Mode } from './tabs';
 import { DEFAULT_COUNT, newMindMap } from './examples';
@@ -11,11 +12,12 @@ import { useNodeAppearance } from './nodeAppearance';
 import { TopBar } from './components/TopBar';
 import { ContextMenu } from './components/ContextMenu';
 import { NodePopup } from './components/NodePopup';
+import { NoteEditor } from './components/NoteEditor';
 import { JsonPanel, type DataPreview } from './components/JsonPanel';
 import { exportGraph, type DataFormat } from './formats';
 import { Inspector } from './components/Inspector';
 
-const NO_SELECTION: Selection = { node: null, link: null, nodes: [] };
+const NO_SELECTION: Selection = { node: null, link: null, note: null, nodes: [] };
 
 // The graph components are used in the `views` map below; everything else in the demo (panels, menu, popup)
 // lives in ./components and only talks to the graph through its ref handle.
@@ -47,6 +49,7 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [menu, setMenu] = useState<ContextMenuInfo | null>(null);
   const [popup, setPopup] = useState<{ id: NodeId; x: number; y: number } | null>(null);
+  const [noteEdit, setNoteEdit] = useState<{ note: AttachedNote; rect: NoteRect } | null>(null);
   const [run, setRun] = useState<RunState | null>(null);
   const [edits, setEdits] = useState(0);
 
@@ -88,6 +91,7 @@ export function App() {
     setSelection(NO_SELECTION);
     setMenu(null);
     setPopup(null);
+    setNoteEdit(null);
     setMode(next);
   };
 
@@ -110,6 +114,7 @@ export function App() {
     },
     // The library only reports clicks and right-clicks; showing a popup or menu is the app's choice
     onNodeClick: popupOn ? (node: NodeData, pos: { x: number; y: number }) => setPopup({ id: node.id, ...pos }) : undefined,
+    onNoteEdit: (note: AttachedNote, rect: NoteRect) => setNoteEdit({ note, rect }),
     onContextMenu: (info: ContextMenuInfo) => { setPopup(null); setMenu(info); },
   };
 
@@ -147,6 +152,14 @@ export function App() {
       {menu && <ContextMenu info={menu} mode={mode} api={api()} selection={selection} onClose={() => setMenu(null)} />}
       {popupOn && popup && selection.node?.id === popup.id && (
         <NodePopup node={selection.node} x={popup.x} y={popup.y} onClose={() => setPopup(null)} />
+      )}
+      {noteEdit && (
+        <NoteEditor key={`${noteEdit.note.node}/${noteEdit.note.index}`} {...noteEdit} onClose={() => setNoteEdit(null)}
+          onSave={text => {
+            const { node, index } = noteEdit.note;
+            if (text.trim()) api()?.updateNote(node, index, { text });
+            else api()?.removeNote(node, index);
+          }} />
       )}
       {json !== null && (
         <JsonPanel data={json} format={format} onRefresh={() => setJson(render())} onClose={() => setJson(null)}

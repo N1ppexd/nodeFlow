@@ -1,4 +1,5 @@
 import { Editor, type KeyModifiers, type Point } from '../canvas/editor.js';
+import { sizeWithNotes } from '../canvas/note.js';
 import type { DrawCommand } from '../canvas/scene.js';
 import { flowNodeColor, flowNodes, linkHandles, runPathLink } from './scene.js';
 import type { GraphData, GraphLink, GraphNode, NodeId } from '../core/types.js';
@@ -66,7 +67,7 @@ export class FlowEditor extends Editor {
   private arrange(direction: FlowDirection): void {
     // Manual bends belong to the old node positions, so let layout recalculate all routes.
     this.graph.links.forEach(l => { l.waypoints = undefined; });
-    layeredLayout(this.graph, n => this.shape.size(n), { direction });
+    layeredLayout(this.graph, n => sizeWithNotes(n, this.shape), { direction });
     this.fitView();
   }
 
@@ -221,7 +222,7 @@ export class FlowEditor extends Editor {
 
   protected override doubleClick(sx: number, sy: number): void {
     if (this.readOnly) return;
-    const edge = this.pickNode(sx, sy) ? null : this.pickEdge(sx, sy);
+    const edge = this.pickNote(sx, sy) || this.pickNode(sx, sy) ? null : this.pickEdge(sx, sy);
     if (edge) {
       this.select(null, edge);
       this.labelSelectedEdge();

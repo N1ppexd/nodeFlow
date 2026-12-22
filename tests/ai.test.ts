@@ -19,6 +19,7 @@ for (const type of ['graph', 'flowchart', 'mindmap'] as const) {
   const { data, warnings } = loadFromAIText(example(type));
   assert(warnings.length === 0, `${type} example has warnings: ${warnings.join('; ')}`);
   assert(data.nodes.length > 2, `${type} example has too few nodes`);
+  assert(data.nodes.filter(n => n.notes?.length).length === 1 && data.nodes.every(n => !String(n.id).includes('~')), `${type} example should show one note`);
 }
 {
   const flow = loadFromAIText(example('flowchart')).data;
@@ -36,6 +37,14 @@ for (const type of ['graph', 'flowchart', 'mindmap'] as const) {
   assert(graphFormatPrompt('mindmap').includes(`"${ROOT_KIND}"`) && graphFormatPrompt('graph').includes(`"${ROOT_KIND}"`), 'root kind missing');
   assert(!graphFormatPrompt('mindmap').includes('decision'), 'mind map prompt mentions flowchart kinds');
   assert(['Node graph:', 'Flowchart:', 'Mind map:'].every(h => GRAPH_FORMAT_PROMPT.includes(h)), 'GRAPH_FORMAT_PROMPT should cover every type');
+}
+
+// Cleaning a reply leaves the text of notes alone, and a note put on a link's line is reported
+{
+  const { data, warnings } = loadFromAIText('- A → B\n- A ~ Day 1 → day 2 => rest\n2. B ~ First\\nsecond');
+  assert(!warnings.length && data.links.length === 1 && data.links[0].directed === true, `Reply with notes: ${warnings.join('; ')}`);
+  assert(data.nodes.map(n => n.notes?.[0].text).join('|') === 'Day 1 → day 2 => rest|First\nsecond', `Cleaning changed the notes: ${JSON.stringify(data.nodes)}`);
+  assert(loadFromAIText('A → B ~ Explains B').warnings.some(w => w.includes('own line')), 'A note on a link line was not reported');
 }
 
 // The guide shows each prompt for setups that can't import the package; the copies must match the code

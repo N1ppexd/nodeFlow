@@ -1,9 +1,9 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import type { CommitKind, Editor, LinkStyle, NodePatch, Tool } from '../canvas/editor.js';
+import type { CommitKind, Editor, LinkStyle, NodePatch, NotePatch, NoteRect, Tool } from '../canvas/editor.js';
 import { resolveTheme, type ThemeOption } from '../canvas/theme.js';
 import type { GraphView } from '../canvas/view.js';
 import { graphToText, parseDefinition } from '../core/format.js';
-import type { ContextMenuInfo, GraphData, NodeData, NodeId, Selection } from '../core/types.js';
+import type { AttachedNote, ContextMenuInfo, GraphData, NodeData, NodeId, NoteData, Selection } from '../core/types.js';
 
 /** Props shared by every graph component. */
 export interface GraphProps {
@@ -25,7 +25,7 @@ export interface GraphProps {
   tool?: Tool;
   /**
    * Called once per action that changed the graph, with the new graph. `kind` is `'edit'` for structure and metadata
-   * (nodes, links, labels, kinds, data, weights, direction) and `'layout'` for positions, routes and pins
+   * (nodes, links, labels, kinds, data, weights, direction, notes) and `'layout'` for positions, routes and pins
    * (drag end, arrange, pin). Undo and redo report the kind of change they revert. Not called while dragging, on `data` reloads or for physics movement.
    */
   onChange?: (data: GraphData, info: { kind: CommitKind }) => void;
@@ -35,6 +35,12 @@ export interface GraphProps {
    * pixels relative to the graph's top-left corner, e.g. for placing a popup. Nothing happens unless you set this.
    */
   onNodeClick?: (node: NodeData, position: { x: number; y: number }) => void;
+  /**
+   * A note's text should be edited (double-click, F2, N, or `editSelectedNote()`). `rect` is where the note is drawn, in pixels
+   * from the graph's top-left corner, e.g. for a text field on top of it; save with `updateNote(note.node, note.index, { text })`.
+   * Without this prop the browser's prompt asks for the text.
+   */
+  onNoteEdit?: (note: AttachedNote, rect: NoteRect) => void;
   /**
    * The canvas was right-clicked. Gives what is under the pointer (the selection is updated to match) and the
    * pixel position relative to the graph's top-left corner. Setting this suppresses the browser's context menu on the canvas.
@@ -60,6 +66,13 @@ export interface GraphHandle {
   deleteSelected(): void;
   /** Changes a node's title, kind or data; fields left out of the patch are unchanged. */
   updateNode(id: NodeId, patch: NodePatch): void;
+  /** Attaches a note (text that moves with the node) and selects it. Without `dx`/`dy` it sits beside the node; without `note` it reads "New note". */
+  addNote(node: NodeId, note?: NoteData): void;
+  /** Changes the text or offset of a node's note (`index` = its place in the node's `notes`). `dx: null, dy: null` puts it back beside the node. */
+  updateNote(node: NodeId, index: number, patch: NotePatch): void;
+  removeNote(node: NodeId, index: number): void;
+  /** Sets the text of the selected note; without `text` it asks for one, through `onNoteEdit` if set, otherwise with a prompt. */
+  editSelectedNote(text?: string): void;
   /** Renames the selected node; prompts when no label is given. */
   renameSelected(label?: string): void;
   /** Sets the text on the selected link; prompts when no label is given. */
@@ -91,12 +104,12 @@ export interface GraphHandle {
 /** Mounts the view into a canvas and keeps the editor in sync with the common props. */
 export function useGraphView<E extends Editor>(
   mount: (canvas: HTMLCanvasElement) => GraphView<E>,
-  { data, directed, linkStyle, theme, readOnly = false, tool = 'move', onChange, onSelectionChange, onNodeClick, onContextMenu }: GraphProps & { directed: boolean },
+  { data, directed, linkStyle, theme, readOnly = false, tool = 'move', onChange, onSelectionChange, onNodeClick, onNoteEdit, onContextMenu }: GraphProps & { directed: boolean },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<GraphView<E> | null>(null);
-  const callbacks = useRef({ onChange, onSelectionChange, onNodeClick, onContextMenu });
-  callbacks.current = { onChange, onSelectionChange, onNodeClick, onContextMenu };
+  const callbacks = useRef({ onChange, onSelectionChange, onNodeClick, onNoteEdit, onContextMenu });
+  callbacks.current = { onChange, onSelectionChange, onNodeClick, onNoteEdit, onContextMenu };
   // Last graph we reported via onChange; passing it straight back as `data` must not reset the layout.
   const lastEmitted = useRef<GraphData | null>(null);
 
@@ -138,6 +151,14 @@ export function useGraphView<E extends Editor>(
     return editor.on('contextmenu', info => callbacks.current.onContextMenu?.(info));
   }, [wantsContextMenu]);
 
+  // Listening replaces the editor's own prompt
+  const editsNotes = !!onNoteEdit;
+  useEffect(() => {
+    const editor = viewRef.current?.editor;
+    if (!editor || !editsNotes) return;
+    return editor.on('noteedit', ({ note, rect }) => callbacks.current.onNoteEdit?.(note, rect));
+  }, [editsNotes]);
+
   useEffect(() => {
     if (viewRef.current) viewRef.current.editor.defaultDirected = directed;
   }, [directed]);
@@ -168,6 +189,10 @@ export function graphHandle(editor: () => Editor): GraphHandle {
     selectAll: () => editor().selectAll(),
     deleteSelected: () => editor().deleteSelected(),
     updateNode: (id, patch) => editor().updateNode(id, patch),
+    addNote: (node, note) => editor().addNote(node, note),
+    updateNote: (node, index, patch) => editor().updateNote(node, index, patch),
+    removeNote: (node, index) => editor().removeNote(node, index),
+    editSelectedNote: text => editor().editSelectedNote(text),
     renameSelected: label => editor().renameSelected(label),
     labelSelectedEdge: label => editor().labelSelectedEdge(label),
     weightSelected: weight => editor().weightSelected(weight),

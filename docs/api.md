@@ -48,15 +48,16 @@ The components fill their parent, so give the parent a height. Every prop is opt
 | `directed` | `boolean` | `false` (NodeGraph), `true` (FlowChart) | New links drawn in the editor get arrows. Per link: `directed: true` in the data. |
 | `linkStyle` | `{ color?, width?, dashed? }` | thin translucent white | Link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours. |
 | `theme` | `'dark' \| 'light' \| Theme` | `'dark'` | Colours of everything on the canvas, and the wrapper's background. See [Themes](#themes). |
-| `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes still works. |
+| `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes and notes still works. |
 | `tool` | `'move' \| 'link' \| 'select'` | `'move'` | What dragging does, for touch screens that have no modifier keys. `'link'` draws a link from the pressed node to the one released on; `'select'` box-selects on empty space and toggles tapped nodes (dragging a node still moves it). Shift (link), Ctrl/Cmd (select) and Alt (move one node) override it per gesture. |
 | `onChange` | `(data, { kind }) => void` | | Called once per action that changed the graph, with the full `GraphData`. See [`onChange` kinds](#onchange-kinds) below. |
-| `onSelectionChange` | `(selection) => void` | | `{ node, link, nodes }` of the current selection; `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all). Not called again when the selected node is clicked again; use `onNodeClick` for clicks. |
+| `onSelectionChange` | `(selection) => void` | | `{ node, link, note, nodes }` of the current selection; `note` is `{ node, index, text, dx?, dy? }` (its node's id and its place in that node's `notes`), and `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all). Not called again when the selected node is clicked again; use `onNodeClick` for clicks. |
 | `onNodeClick` | `(node, { x, y }) => void` | | A node was clicked (not dragged). `node` includes `data`; `x`/`y` are pixels from the graph's top-left, handy for placing a popup. The demo shows its data popup this way. |
-| `onContextMenu` | `(info) => void` | | Right-click or touch long press: `{ node, link, x, y, world }`, with the selection updated to what is under the pointer. The browser menu is suppressed only while this is set. Pair it with the handle's `addNodeAt(world)` and `selectAll()`. |
+| `onNoteEdit` | `(note, rect) => void` | | A [note](data-format.md#notes)'s text should be edited: double-click, F2, N or `editSelectedNote()`. `rect` (`{ x, y, width, height, scale }`) is where the note is drawn, in pixels from the graph's top-left; put a text field there and save with `updateNote(note.node, note.index, { text })`. Without this prop, the browser's prompt asks for the text. The demo does this in [`NoteEditor.tsx`](../demo/components/NoteEditor.tsx). |
+| `onContextMenu` | `(info) => void` | | Right-click or touch long press: `{ node, link, note, x, y, world }`, with the selection updated to what is under the pointer. The browser menu is suppressed only while this is set. Pair it with the handle's `addNodeAt(world)` and `selectAll()`. |
 | `className`, `style` | | | Applied to the wrapper `div` around the canvas (default background: the theme's `background`). |
 
-<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Undo and redo are reported too, with the kind of the change they revert. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
+<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, notes, root) and `'layout'` for positions, note offsets, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Undo and redo are reported too, with the kind of the change they revert. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
 
 ### Undo and redo
 
@@ -107,8 +108,12 @@ Both components:
 | `addNode()` | Adds a node near the centre of the view, linked to the selected node if there is one. |
 | `addNodeAt({ x, y })` | Adds a node at a world position (e.g. `world` from `onContextMenu`), linked to the selected node if there is one. |
 | `selectAll()` | Selects every node. |
-| `deleteSelected()` | Removes the selected link, or else every selected node. |
+| `deleteSelected()` | Removes the selected link or note, or else every selected node. |
 | `updateNode(id, patch)` | Changes `label`, `kind`, `data` or `weight`; fields left out are unchanged, and `null` clears `kind`, `data` or `weight`. |
+| `addNote(id, note?)` | Attaches a [note](data-format.md#notes) `{ text, dx?, dy? }` to a node and selects it. Without `dx`/`dy` it sits beside the node; without `note` it reads "New note". |
+| `updateNote(id, index, patch)` | Changes `text`, `dx` or `dy` of the node's note at `index` in its `notes`; `{ dx: null, dy: null }` puts it back beside the node. |
+| `removeNote(id, index)` | Removes that note. |
+| `editSelectedNote(text?)` | Sets the text of the selected note; without `text` it asks through `onNoteEdit`, or a prompt when that isn't set. |
 | `renameSelected(label?)` | Renames the selected node; prompts when no label is given. |
 | `labelSelectedEdge(label?)` | Sets the text on the selected link; prompts when no label is given. |
 | `weightSelected(weight?)` | Sets the weight of the selected link, or the selected node if no link is selected; prompts when omitted, and `null` or empty clears it. `NodeGraph` only: `FlowChart` ignores weights. |
@@ -238,13 +243,14 @@ When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange
 | Event | Payload |
 |---|---|
 | `change` | `{ data, kind }`, as in [`onChange`](#onchange-kinds) |
-| `selection` | `{ node, link, nodes }` |
+| `selection` | `{ node, link, note, nodes }` |
 | `nodeclick` | `{ node, x, y }`, canvas pixels |
-| `contextmenu` | `{ node, link, x, y, world }`; the browser menu is suppressed only while something listens |
+| `noteedit` | `{ note, rect }`, as in `onNoteEdit`; the editor prompts for the text only while nothing listens |
+| `contextmenu` | `{ node, link, note, x, y, world }`; the browser menu is suppressed only while something listens |
 
 History: `editor.undo()`, `editor.redo()`, `editor.canUndo`, `editor.canRedo` (getters), `editor.clearHistory()`, `editor.batch(fn)` and `editor.historyLimit`, as in [Undo and redo](#undo-and-redo).
 
-Renaming and labelling prompt with `window.prompt` by default; set `editor.promptText = (message, current) => text | null` to use your own UI, or on a platform without one.
+Renaming, labelling and editing notes prompt with `window.prompt` by default (a note's line breaks show as `\n`); set `editor.promptText = (message, current) => text | null` to use your own UI, or on a platform without one.
 
 ### Input from other platforms
 
@@ -269,7 +275,7 @@ editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) 
 | Long press (touch) | held 500ms without moving: opens the context menu |
 | Pinch | two fingers zoom and pan |
 
-`keyDown` handles Delete/Backspace, Escape, Ctrl+A, Ctrl+Z (undo), Ctrl+Shift+Z and Ctrl+Y (redo), F2 (rename), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
+`keyDown` handles Delete/Backspace, Escape, Ctrl+A, Ctrl+Z (undo), Ctrl+Shift+Z and Ctrl+Y (redo), F2 (rename, or edit the selected note), N (add a note to the selected node), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
 
 ### Themes
 
@@ -295,6 +301,7 @@ const paper: Theme = { ...LIGHT_THEME, background: '#fffdf6', palette: ['#355070
 | `linking` | The link being drawn. |
 | `group`, `marqueeFill` | Multi-selection outlines and the selection box. |
 | `weight` | Node weights. |
+| `note`, `noteBorder`, `noteText` | Notes: background, outline (and the line to the node), text. |
 | `root` | The node graph's dashed root ring. |
 | `flagged`, `visited`, `current` | Flowchart validation flags, and the run's visited path and current node. |
 | `palette` | Node colours, picked by group. `nodeColor` overrides it in `NodeGraph`. |
@@ -317,7 +324,7 @@ The editor describes every frame as a `Scene` that is independent of the browser
 
 - **Coordinates** and sizes are in world units: apply `editor.viewport` (`screen = world * k + (x, y)`).
 - **Style**: every command may carry `fill` (painted first), `stroke` with `lineWidth`, `dash` (world units) and `alpha` (0–1).
-- **Tags**: each command says what it shows, with `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`) and `node` (id) or `link` (index in the graph's links). This is handy for tests and for hit areas of your own.
+- **Tags**: each command says what it shows, with `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`, `'note'`, `'note-text'`, `'note-tether'`) and `node` (id), `link` (index in the graph's links) or `note` (index in the node's `notes`, next to `node`). This is handy for tests and for hit areas of your own.
 - **Text widths** come from a canvas by default. Without a DOM, call `setTextMeasurer((text, size) => width)` before mounting (sizes computed earlier are cached); `null` restores the default.
 
 ## All exports
@@ -334,7 +341,7 @@ From every entry point:
 | `randomGraphData(n = 40)` | A random connected graph with five colour groups, for trying things out. |
 | `DARK_THEME`, `LIGHT_THEME` | The built-in themes; see [Themes](#themes). |
 | `paintScene`, `setTextMeasurer` | Drawing; see [Drawing elsewhere](#drawing-elsewhere). |
-| Types | `GraphData`, `NodeData`, `LinkData`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkStyle`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `KeyModifiers`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
+| Types | `GraphData`, `NodeData`, `LinkData`, `NoteData`, `AttachedNote`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `NotePatch`, `NoteRect`, `LinkStyle`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `KeyModifiers`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
 
 From `@n1ppe/nodeflow/graph`:
 

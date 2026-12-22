@@ -55,7 +55,7 @@ export function Inspector(p: InspectorProps) {
   const [issues, setIssues] = p.issues;
   const [popupOn, setPopupOn] = p.popupOn;
 
-  const status = selection.link
+  const status = selection.note ? `Note on ${selection.note.node}` : selection.link
     ? `Edge ${selection.link.source} ${selection.link.directed ? '→' : '-'} ${selection.link.target}`
     : selection.node ? `Node ${selection.node.label}` : 'Nothing selected';
 
@@ -74,7 +74,7 @@ export function Inspector(p: InspectorProps) {
         {mode === 'mindmap' && <MindMapPanel mind={mind} reset={p.resetMindMap} />}
         <LinkStylePanel style={linkStyle} setStyle={setLinkStyle} />
         {mode === 'flowchart' && <RunPanel flow={flow} run={p.run} />}
-        {(selection.node || selection.link) && <SelectedPanel mode={mode} api={api()} selection={selection} />}
+        {(selection.node || selection.link || selection.note) && <SelectedPanel mode={mode} api={api()} selection={selection} />}
         <OptionsPanel popupOn={popupOn} setPopupOn={setPopupOn} directed={directed} setDirected={setDirected} />
         <GeneratePanel mode={mode} api={api} setData={p.setData} />
         <AiPanel mode={mode} api={api} />

@@ -1,4 +1,4 @@
-import { ROOT_KIND, type ContextMenuInfo, type FlowChartHandle, type NodeGraphHandle, type GraphHandle, type Selection } from '../../src';
+import { ROOT_KIND, type ContextMenuInfo, type FlowChartHandle, type NodeGraphHandle, type GraphHandle, type NodeId, type Selection } from '../../src';
 import type { Mode } from '../tabs';
 
 type Item = [string, () => void] | [string, () => void, 'danger'] | 'sep' | { title: string };
@@ -11,12 +11,23 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
     return [{ title: `${selection.nodes.length} nodes` }, ['Select all', () => h.selectAll()],
       'sep', [`Delete ${selection.nodes.length} nodes`, () => h.deleteSelected(), 'danger']];
   }
+  if (m.note) {
+    const { node, index, dx } = m.note;
+    return [
+      { title: 'Note' },
+      ['Edit text', () => h.editSelectedNote()],
+      ...(dx !== undefined ? [['Move back beside node', () => h.updateNote(node, index, { dx: null, dy: null })] as Item] : []),
+      'sep', ['Delete note', () => h.deleteSelected(), 'danger'],
+    ];
+  }
+  const addNote = (id: NodeId): Item => ['Add note', () => { h.addNote(id); h.editSelectedNote(); }];
   if (m.node && mind) {
     const id = m.node.id;
     const isRoot = m.node.kind === ROOT_KIND;
     return [
       { title: m.node.label ?? String(id) },
       ['Add child', () => h.batch(() => { h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 }); (h as NodeGraphHandle).arrange('auto'); })],
+      addNote(id),
       ['Rename', () => h.renameSelected()],
       ...(isRoot ? [] : [
         ['Make root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
@@ -34,6 +45,7 @@ function menuItems(m: ContextMenuInfo, mode: Mode, h: GraphHandle, selection: Se
         [m.node.kind === ROOT_KIND ? 'Unset tree root' : 'Set as tree root', () => (h as NodeGraphHandle).setRoot(id)] as Item,
       ] : []),
       ['Add linked node', () => h.addNodeAt({ x: m.world.x + 60, y: m.world.y + 40 })],
+      addNote(id),
       'sep', ['Delete node', () => h.deleteSelected(), 'danger'],
     ];
   }

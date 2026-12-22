@@ -30,6 +30,12 @@ export interface Theme {
   marqueeFill: string;
   /** Node weights. */
   weight: string;
+  /** Background of notes. */
+  note: string;
+  /** Outline of notes and the line joining them to their node. */
+  noteBorder: string;
+  /** Text of notes. */
+  noteText: string;
   /** Dashed ring around the root node (node graph). */
   root: string;
   /** Flowchart nodes flagged by validation. */
@@ -61,6 +67,9 @@ export const DARK_THEME: Theme = {
   group: '#5ab0ff',
   marqueeFill: '#5ab0ff22',
   weight: '#ffd166',
+  note: '#222734',
+  noteBorder: '#4d566e',
+  noteText: '#dfe3ee',
   root: '#ffd166',
   flagged: '#ff4d4d',
   visited: '#7be08c',
@@ -86,6 +95,9 @@ export const LIGHT_THEME: Theme = {
   group: '#1c7ed6',
   marqueeFill: '#1c7ed622',
   weight: '#b26a00',
+  note: '#ffffff',
+  noteBorder: '#aab2c0',
+  noteText: '#333a48',
   root: '#b26a00',
   flagged: '#e03131',
   visited: '#2f9e44',

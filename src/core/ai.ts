@@ -1,4 +1,4 @@
-import { parseDefinition, parseText } from './format.js';
+import { isNoteLine, parseDefinition, parseText } from './format.js';
 import { ROOT_KIND, type GraphData } from './types.js';
 
 /** The kind of graph an AI prompt asks for: a free-form node graph, a flowchart or a mind map. */
@@ -13,7 +13,9 @@ One statement per line:
   A: Display title   give node A a title (ids should be short, without spaces)
   A :: kind          set node A's kind (the rest of the line)
   A = {"key": 1}     attach JSON data to node A (single line)
-Every node must be connected to something.`;
+  A ~ Longer text    note shown beside node A (always its own line; \\n breaks the line)
+Every node must be connected to something.
+Notes are optional. Keep titles short and put a detail or explanation in a note where it helps, instead of adding a node for it.`;
 
 const TYPES: Record<AIGraphType, { name: string; rules: string; example: string }> = {
   graph: {
@@ -26,7 +28,8 @@ Weights are allowed: "A -> B [5]" weights a link, a line "A [3]" weights a node.
   Forest - Cave [2]
   Mine - Cave [3]
   Town :: settlement
-  Cave = {"loot": "gold"}`,
+  Cave = {"loot": "gold"}
+  Mine ~ Closed at night, so travel by day`,
   },
   flowchart: {
     name: 'Flowchart',
@@ -42,6 +45,7 @@ No weights.`,
   Ask: Ask again
   Ask :: io
   Ask -> Check
+  Ask ~ Say which field was wrong
   Save :: end`,
   },
   mindmap: {
@@ -53,7 +57,8 @@ No other kinds and no weights.`,
   Trip - Packing
   Flights - Book outbound
   Flights - Book return
-  Packing - Passport`,
+  Packing - Passport
+  Passport ~ Must be valid for six months after the trip`,
   },
 };
 
@@ -79,15 +84,18 @@ export interface AIGraphResult {
   warnings: string[];
 }
 
-/** Strips things models tend to add around the format: code fences, bullets, prose arrows. */
+/** Strips things models tend to add around the format: code fences, bullets, prose arrows (except in the text of notes). */
 export function cleanAIText(text: string): string {
   return text
     .split('\n')
     .filter(l => !/^\s*```/.test(l))
-    .map(l => l
-      .replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '')
-      .replace(/\s*(?:-{2,}>|={1,2}>|→)\s*/g, ' -> ')
-      .replace(/\s*(?:<-{2,}|←)\s*/g, ' <- '))
+    .map(l => {
+      const line = l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '');
+      const links = line
+        .replace(/\s*(?:-{2,}>|={1,2}>|→)\s*/g, ' -> ')
+        .replace(/\s*(?:<-{2,}|←)\s*/g, ' <- ');
+      return isNoteLine(links) ? line : links;
+    })
     .join('\n');
 }
 

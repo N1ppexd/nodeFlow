@@ -4,6 +4,12 @@ A canvas node-graph editor library with two flavours: a physics node graph and a
 
 ## Language
 
+### Graph contents
+
+**Note**:
+A block of text attached to one node, kept at an offset from it, so it moves wherever the node goes. It is selected, dragged and edited like a node but isn't part of the graph: links, physics, validation and runs ignore it.
+_Avoid_: text field, comment, annotation, label (taken by titles and link text)
+
 ### Graph changes
 
 **Commit**:
@@ -11,11 +17,11 @@ The single reported change that one user action (or one library call) produces, 
 _Avoid_: change event, emit, update
 
 **Edit**:
-A commit that changes graph structure or metadata: nodes, links, labels, kinds, data, weights, link direction or the root.
+A commit that changes graph structure or metadata: nodes, links, labels, kinds, data, weights, link direction, notes or the root.
 _Avoid_: mutation, modification
 
 **Layout change**:
-A commit that only changes where things are drawn: node positions, link routes (waypoints) or pins.
+A commit that only changes where things are drawn: node positions, note offsets, link routes (waypoints) or pins.
 _Avoid_: move, relayout
 
 **Undo step**:
