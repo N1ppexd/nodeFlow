@@ -1,6 +1,6 @@
 {
   "name": "@n1ppe/nodeflow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Interactive node graph editor for React: a physics-driven force graph, flowcharts and UML diagrams on a canvas core.",
   "keywords": [
     "node-graph",
