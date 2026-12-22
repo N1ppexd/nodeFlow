@@ -97,9 +97,21 @@ export class ForceEditor extends Editor {
     return true;
   }
 
-  override loadGraph(data: GraphData): void {
-    super.loadGraph(data);
+  protected override loaded(): void {
     if (this.requireRoot) this.ensureRoot();
+  }
+
+  /** While physics runs, nodes it moves keep their current place: the history restores only pinned nodes' positions. */
+  protected override restoreData(data: GraphData): void {
+    if (!this.sim.enabled) return super.restoreData(data);
+    const now = new Map(this.graph.nodes.map(n => [n.id, n]));
+    super.restoreData({
+      ...data,
+      nodes: data.nodes.map(d => {
+        const n = now.get(d.id);
+        return n && !d.pinned ? { ...d, x: n.x, y: n.y } : d;
+      }),
+    });
   }
 
   protected override afterEdit(): void {

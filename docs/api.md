@@ -56,7 +56,20 @@ The components fill their parent, so give the parent a height. Every prop is opt
 | `onContextMenu` | `(info) => void` | | Right-click or touch long press: `{ node, link, x, y, world }`, with the selection updated to what is under the pointer. The browser menu is suppressed only while this is set. Pair it with the handle's `addNodeAt(world)` and `selectAll()`. |
 | `className`, `style` | | | Applied to the wrapper `div` around the canvas (default background: the theme's `background`). |
 
-<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
+<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, root) and `'layout'` for positions, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Undo and redo are reported too, with the kind of the change they revert. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
+
+### Undo and redo
+
+Every change reported to `onChange`, edit or layout, is one undo step. On the canvas, Ctrl+Z (Cmd+Z on a Mac) undoes, and Ctrl+Shift+Z or Ctrl+Y redoes; the ref handle has `undo()`, `redo()`, `canUndo()` and `canRedo()` for buttons of your own.
+
+| Rule | Detail |
+|---|---|
+| Steps | One per action, so a drag is one step and a deletion of several nodes is one step. `batch(fn)` folds several handle calls into one. |
+| Kept | The 100 most recent steps (`editor.historyLimit`). A new change after an undo discards what could be redone. |
+| Cleared | By loading (`data` prop, `load`, `loadText`) and by `clearHistory()`. |
+| Not changed | The view (zoom and pan), and the selection, which is kept for the nodes and the link that still exist. |
+| Physics | While `NodeGraph` physics runs, nodes the physics moves stay where they are; only pinned nodes go back to their old positions. |
+| Read-only | `readOnly` disables undo and redo. |
 
 ### NodeGraph props
 
@@ -103,6 +116,10 @@ Both components:
 | `reverseSelectedEdge()` | Flips the selected link (and makes it directed). |
 | `fitView()` | Zooms and pans so the whole graph is visible. |
 | `nodeColor(id)` | The colour the node is drawn in right now, or `null` if there is no such node. `FlowChart`: the theme's colour for its kind, otherwise the palette colour for its group. `NodeGraph`: the `nodeColor` prop if set, otherwise the palette colour for its group (kinds don't change it). |
+| `undo()` / `redo()` | Steps back or forward one change; see [Undo and redo](#undo-and-redo). Return `false` when there is nothing to undo or redo. |
+| `canUndo()` / `canRedo()` | Whether `undo()` / `redo()` would do something, e.g. for enabling buttons. Read them again in `onChange`. |
+| `batch(fn)` | Runs several handle calls as one action: one `onChange` and one undo step. |
+| `clearHistory()` | Forgets every undo and redo step, e.g. after loading and then arranging a graph. |
 
 `NodeGraph` adds:
 
@@ -225,6 +242,8 @@ When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange
 | `nodeclick` | `{ node, x, y }`, canvas pixels |
 | `contextmenu` | `{ node, link, x, y, world }`; the browser menu is suppressed only while something listens |
 
+History: `editor.undo()`, `editor.redo()`, `editor.canUndo`, `editor.canRedo` (getters), `editor.clearHistory()`, `editor.batch(fn)` and `editor.historyLimit`, as in [Undo and redo](#undo-and-redo).
+
 Renaming and labelling prompt with `window.prompt` by default; set `editor.promptText = (message, current) => text | null` to use your own UI, or on a platform without one.
 
 ### Input from other platforms
@@ -238,7 +257,7 @@ editor.pointerUp({ id, x, y, type: 'touch', time });
 editor.pointerCancel(id);   // or pointerCancel() to end everything
 editor.tick(now);           // every frame: fires long presses
 editor.setTool('link');     // same as the tool prop
-editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) selects all
+editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) selects all, keyDown('z', { ctrl: true }) undoes
 ```
 
 `x`/`y` are view pixels from the canvas' top-left corner, `time` is in ms on one steady clock. `editor.cursor` reports the cursor to show.
@@ -250,7 +269,7 @@ editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) 
 | Long press (touch) | held 500ms without moving: opens the context menu |
 | Pinch | two fingers zoom and pan |
 
-`keyDown` handles Delete/Backspace, Escape, Ctrl+A, F2 (rename), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
+`keyDown` handles Delete/Backspace, Escape, Ctrl+A, Ctrl+Z (undo), Ctrl+Shift+Z and Ctrl+Y (redo), F2 (rename), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
 
 ### Themes
 
@@ -315,7 +334,7 @@ From every entry point:
 | `randomGraphData(n = 40)` | A random connected graph with five colour groups, for trying things out. |
 | `DARK_THEME`, `LIGHT_THEME` | The built-in themes; see [Themes](#themes). |
 | `paintScene`, `setTextMeasurer` | Drawing; see [Drawing elsewhere](#drawing-elsewhere). |
-| Types | `GraphData`, `NodeData`, `LinkData`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkStyle`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
+| Types | `GraphData`, `NodeData`, `LinkData`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkStyle`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `KeyModifiers`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
 
 From `@n1ppe/nodeflow/graph`:
 

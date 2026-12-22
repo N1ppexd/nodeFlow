@@ -8,6 +8,8 @@ const COMMON_SHORTCUTS: [string, string][] = [
   ['Ctrl + click', 'Add / remove node from selection'],
   ['Ctrl + drag', 'Box-select nodes'],
   ['Ctrl + A', 'Select all'],
+  ['Ctrl + Z', 'Undo'],
+  ['Ctrl + Shift + Z / Ctrl + Y', 'Redo'],
   ['Esc', 'Clear selection'],
   ['Delete', 'Remove selection'],
   ['F2', 'Rename node'],

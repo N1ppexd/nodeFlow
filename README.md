@@ -6,6 +6,7 @@ An interactive node graph editor for React: thin React components on a canvas co
 - **FlowChart**: shaped nodes, labelled and routed links, auto-layout, validation, and a step-by-step runner.
 - Both share a data model with arbitrary JSON node data and a compact text format.
 - Export graphs as Mermaid or DOT, and import a documented subset of either into flowcharts.
+- Undo and redo (Ctrl+Z, Ctrl+Shift+Z) for every edit and layout change.
 - Works with mouse, keyboard and touch: pinch to zoom, long press for the context menu, and a `tool` prop for drawing links or box-selecting without modifier keys.
 
 ## Demo

@@ -18,6 +18,10 @@ _Avoid_: mutation, modification
 A commit that only changes where things are drawn: node positions, link routes (waypoints) or pins.
 _Avoid_: move, relayout
 
+**Undo step**:
+One commit in the history; undo restores the graph as it was before that commit and reports a commit of the same kind.
+_Avoid_: snapshot, revision
+
 ### Input
 
 **Gesture**:
