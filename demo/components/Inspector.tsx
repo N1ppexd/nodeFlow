@@ -1,10 +1,10 @@
 import type {
-  FlowChartHandle, FlowIssue, Forces, GraphData, GraphHandle, LinkStyle, NodeGraphHandle, RunState, Selection,
+  FlowChartHandle, FlowIssue, Forces, GraphData, GraphHandle, LinkStyle, NodeGraphHandle, RunState, Selection, SequenceDiagramHandle, UmlDiagramHandle,
 } from '../../src';
-import { tabLabel, type Mode } from '../tabs';
+import { isUml, tabLabel, type Mode } from '../tabs';
 import type { useNodeAppearance } from '../nodeAppearance';
 import type { DataPreview } from './JsonPanel';
-import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel } from './LayoutPanel';
+import { ForceLayoutPanel, FlowLayoutPanel, LinkStylePanel, MindMapPanel, NodeStylePanel, SequencePanel, UmlLayoutPanel } from './LayoutPanel';
 import { RunPanel } from './RunPanel';
 import { SelectedPanel } from './SelectedPanel';
 import { DataPanel, GeneratePanel, OptionsPanel } from './DataPanels';
@@ -20,7 +20,7 @@ export interface InspectorProps {
   selection: Selection;
   /** Whichever graph component is mounted. */
   api: () => GraphHandle | null;
-  refs: { force: Ref<NodeGraphHandle>; flow: Ref<FlowChartHandle>; mind: Ref<NodeGraphHandle> };
+  refs: { force: Ref<NodeGraphHandle>; flow: Ref<FlowChartHandle>; mind: Ref<NodeGraphHandle>; uml: Ref<UmlDiagramHandle>; sequence: Ref<SequenceDiagramHandle> };
   setData: (d: GraphData) => void;
   resetMindMap: () => void;
   // Graph component props, edited here
@@ -30,6 +30,7 @@ export interface InspectorProps {
   mindNodes: Appearance;
   grid: State<number>;
   flowMaxWidth: State<number>;
+  umlMaxWidth: State<number>;
   linkStyle: State<LinkStyle>;
   directed: State<boolean>;
   // Demo state
@@ -45,11 +46,12 @@ export interface InspectorProps {
 // The left sidebar: the current mode's panels, edit count and selection status
 export function Inspector(p: InspectorProps) {
   const { mode, selection, api } = p;
-  const { force, flow, mind } = p.refs;
+  const { force, flow, mind, uml, sequence } = p.refs;
   const [forces, setForces] = p.forces;
   const [physics, setPhysics] = p.physics;
   const [grid, setGrid] = p.grid;
   const [flowMaxWidth, setFlowMaxWidth] = p.flowMaxWidth;
+  const [umlMaxWidth, setUmlMaxWidth] = p.umlMaxWidth;
   const [linkStyle, setLinkStyle] = p.linkStyle;
   const [directed, setDirected] = p.directed;
   const [issues, setIssues] = p.issues;
@@ -72,6 +74,8 @@ export function Inspector(p: InspectorProps) {
         {mode === 'mindmap' && <NodeStylePanel appearance={p.mindNodes.appearance} update={p.mindNodes.update} />}
         {mode === 'flowchart' && <FlowLayoutPanel flow={flow} grid={grid} setGrid={setGrid} maxWidth={flowMaxWidth} setMaxWidth={setFlowMaxWidth} issues={issues} setIssues={setIssues} />}
         {mode === 'mindmap' && <MindMapPanel mind={mind} reset={p.resetMindMap} />}
+        {mode === 'sequence' && <SequencePanel sequence={sequence} messageSelected={!!selection.link} />}
+        {isUml(mode) && mode !== 'sequence' && <UmlLayoutPanel uml={uml} grid={grid} setGrid={setGrid} maxWidth={umlMaxWidth} setMaxWidth={setUmlMaxWidth} />}
         <LinkStylePanel style={linkStyle} setStyle={setLinkStyle} />
         {mode === 'flowchart' && <RunPanel flow={flow} run={p.run} />}
         {(selection.node || selection.link || selection.note) && <SelectedPanel mode={mode} api={api()} selection={selection} />}

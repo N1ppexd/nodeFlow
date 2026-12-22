@@ -1,12 +1,12 @@
-import { escapeLines, unescapeLines } from '../core/format.js';
-import { attachedNote, Graph, linkToData, nodeToData, noteOffset, noteToData, validWeight } from '../core/graph.js';
+import { escapeLines, unescapeLines, type TextOptions } from '../core/format.js';
+import { attachedNote, Graph, linkToData, memberLines, nodeToData, noteOffset, noteToData, validWeight } from '../core/graph.js';
 import type {
   AttachedNote, ContextMenuInfo, GraphData, GraphLink, GraphNode, GraphNote, NodeData, NodeId, NoteData, Selection,
 } from '../core/types.js';
 import { Viewport } from '../core/viewport.js';
 import { Gesture, type Cursor, type GestureOverrides, type PointerInput, type Tool } from './gesture.js';
 import { noteBox, noteHit, reachOf } from './note.js';
-import { buildScene, type DrawCommand, type Scene } from './scene.js';
+import { buildScene, type DrawCommand, type LinkLook, type Scene } from './scene.js';
 import { DARK_THEME, type Theme } from './theme.js';
 
 export type { Cursor, GestureOverrides, PointerInput, PointerType, Tool } from './gesture.js';
@@ -27,8 +27,10 @@ export interface LinkStyle {
 export interface NodeShape {
   size(n: GraphNode): { w: number; h: number };
   hit(n: GraphNode, x: number, y: number): boolean;
-  /** Point on the node's border in the direction of (tx, ty). */
-  boundary(n: GraphNode, tx: number, ty: number): { x: number; y: number };
+  /** Point on the node's border in the direction of (tx, ty), seen from the centre, or from `from` for shapes that links meet off-centre. */
+  boundary(n: GraphNode, tx: number, ty: number, from?: Point): { x: number; y: number };
+  /** Puts notes without an offset below the node instead of to its right, e.g. where links leave to the right. */
+  notesBelow?(n: GraphNode): boolean;
 }
 
 /**
@@ -82,13 +84,26 @@ export interface NotePatch {
   dy?: number | null;
 }
 
-/** Fields of a node that can be edited after creation. `null` clears kind or data. */
+/** Fields of a node that can be edited after creation. `null` clears a field. */
 export interface NodePatch {
   label?: string;
   kind?: string | null;
   data?: Record<string, unknown> | null;
   /** `null` clears the weight. */
   weight?: number | null;
+  /** The lines below the title of a UML node; replaces them all. */
+  members?: string[] | null;
+  /** The node to put this one inside; `null` takes it out to the top level. Ignored when it would put a node inside itself. */
+  parent?: NodeId | null;
+}
+
+/** Fields of a link that can be edited after creation. `null` or an empty text clears a field. */
+export interface LinkPatch {
+  label?: string | null;
+  kind?: string | null;
+  sourceLabel?: string | null;
+  targetLabel?: string | null;
+  directed?: boolean;
 }
 
 /**
@@ -107,6 +122,8 @@ export abstract class Editor {
   group = new Set<GraphNode>();
   /** Whether nodes and links can carry weights. Flowcharts turn this off. */
   readonly supportsWeights: boolean = true;
+  /** What the text format has to keep for this type of diagram (see `graphToText`). */
+  readonly textOptions: TextOptions = {};
   /** Disables editing (adding/removing/renaming); dragging nodes still works. */
   readOnly = false;
   /** Whether links created by the user (shift-drag, add node) have arrows. */
@@ -131,7 +148,7 @@ export abstract class Editor {
     toggleSelected: node => this.toggleSelected(node),
     selectInRect: (a, b) => this.selectInRect(a, b),
     addLink: (a, b) => this.addLink(a, b),
-    dragStart: (node, alone) => this.dragStart(node, alone),
+    dragStart: (node, alone, x, y) => this.dragStart(node, alone, { x, y }),
     dragTo: (node, x, y) => this.dragTo(node, x, y),
     dragEnd: node => this.dragEnd(node),
     clickNode: (node, sx, sy) => this.clickNode(node, sx, sy),
@@ -238,7 +255,7 @@ export abstract class Editor {
 
   private record(kind: CommitKind): void {
     const before = this.baseline;
-    this.baseline = this.graph.toData();
+    this.baseline = this.snapshot();
     if (this.restoring) return;
     this.undoStack.push({ data: before, kind });
     if (this.undoStack.length > this.historyLimit) this.undoStack.splice(0, this.undoStack.length - this.historyLimit);
@@ -258,7 +275,7 @@ export abstract class Editor {
   clearHistory(): void {
     this.undoStack = [];
     this.redoStack = [];
-    this.baseline = this.graph.toData();
+    this.baseline = this.snapshot();
   }
 
   private step(from: HistoryEntry[], to: HistoryEntry[]): boolean {
@@ -266,7 +283,7 @@ export abstract class Editor {
     this.pointerCancel(); // a drag in progress commits first, so it is the step undone
     const entry = from.pop();
     if (!entry) return false;
-    to.push({ data: this.graph.toData(), kind: entry.kind });
+    to.push({ data: this.snapshot(), kind: entry.kind });
     this.restoring = true;
     try {
       this.batch(() => {
@@ -293,6 +310,11 @@ export abstract class Editor {
   private linkKey(l: GraphLink): string {
     const same = this.graph.links.filter(o => o.s === l.s && o.t === l.t);
     return JSON.stringify([l.s.id, l.t.id, same.indexOf(l)]);
+  }
+
+  /** The graph as the history keeps it. Subclasses can remember state of their own for `restoreData` with it. */
+  protected snapshot(): GraphData {
+    return this.graph.toData();
   }
 
   /** Puts a snapshot from the history back into the graph. Subclasses may keep state the history doesn't own (e.g. positions physics moves). */
@@ -394,17 +416,25 @@ export abstract class Editor {
   /** Zooms and pans so the whole graph is visible. */
   fitView(padding = 60): void {
     const v = this.viewport;
-    if (!this.graph.nodes.length || !v.width) return;
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const n of this.graph.nodes) {
-      const { left, right, top, bottom } = reachOf(n, this.shape);
-      minX = Math.min(minX, n.x - left); maxX = Math.max(maxX, n.x + right);
-      minY = Math.min(minY, n.y - top); maxY = Math.max(maxY, n.y + bottom);
-    }
+    const extent = this.extent();
+    if (!extent || !v.width) return;
+    const { l: minX, r: maxX, t: minY, b: maxY } = extent;
     const fit = Math.min((v.width - 2 * padding) / (maxX - minX), (v.height - 2 * padding) / (maxY - minY));
     v.k = Math.min(1.5, Math.max(.1, fit));
     v.x = v.width / 2 - (minX + maxX) / 2 * v.k;
     v.y = v.height / 2 - (minY + maxY) / 2 * v.k;
+  }
+
+  /** How far everything drawn reaches, in world coordinates; null for an empty graph. */
+  protected extent(): { l: number; r: number; t: number; b: number } | null {
+    if (!this.graph.nodes.length) return null;
+    let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+    for (const n of this.graph.nodes) {
+      const { left, right, top, bottom } = reachOf(n, this.shape);
+      l = Math.min(l, n.x - left); r = Math.max(r, n.x + right);
+      t = Math.min(t, n.y - top); b = Math.max(b, n.y + bottom);
+    }
+    return { l, r, t, b };
   }
 
   // ---- Editing ----
@@ -428,7 +458,7 @@ export abstract class Editor {
     return node ? this.colorOf(node) : null;
   }
 
-  /** Changes a node's title, kind or data. Fields left out of the patch are unchanged. */
+  /** Changes a node's title, kind, data, weight, members or container. Fields left out of the patch are unchanged. */
   updateNode(id: NodeId, patch: NodePatch): void {
     const node = this.graph.nodes.find(n => n.id === id);
     if (this.readOnly || !node) return;
@@ -436,6 +466,11 @@ export abstract class Editor {
     if (patch.kind !== undefined) node.kind = patch.kind ?? undefined;
     if (patch.data !== undefined) node.data = patch.data ? JSON.parse(JSON.stringify(patch.data)) : undefined;
     if (patch.weight !== undefined && this.supportsWeights) node.weight = validWeight(patch.weight);
+    if (patch.members !== undefined) node.members = memberLines(patch.members);
+    if (patch.parent !== undefined) {
+      const parent = patch.parent === null ? null : this.graph.nodes.find(n => n.id === patch.parent);
+      if (parent !== undefined) this.graph.setParent(node, parent);
+    }
     if (node === this.selected) this.emitSelection();
     this.commit('edit');
   }
@@ -518,6 +553,17 @@ export abstract class Editor {
     this.afterLinkEdit();
   }
 
+  /** Changes the selected link's label, kind, end texts or arrow. Fields left out of the patch are unchanged. */
+  updateSelectedEdge(patch: LinkPatch): void {
+    const l = this.selectedEdge;
+    if (this.readOnly || !l) return;
+    for (const key of ['label', 'kind', 'sourceLabel', 'targetLabel'] as const) {
+      if (patch[key] !== undefined) l[key] = patch[key] || undefined;
+    }
+    if (patch.directed !== undefined) l.directed = patch.directed;
+    this.afterLinkEdit();
+  }
+
   /**
    * Sets the weight of the selected link, or of the selected node when no link is selected.
    * Prompts via promptText when `weight` is omitted; an empty answer or `null` clears it, text that isn't a number is ignored.
@@ -549,8 +595,11 @@ export abstract class Editor {
     const l = this.selectedEdge;
     if (this.readOnly || !l) return;
     [l.s, l.t] = [l.t, l.s];
+    [l.sourceLabel, l.targetLabel] = [l.targetLabel, l.sourceLabel]; // these stay with their nodes
     l.waypoints?.reverse();
-    l.directed = true;
+    // A link whose ends already differ (e.g. a composition's diamond) shows its direction without an arrow
+    const { source, target } = this.sceneLinkLook(l);
+    if (!source && !target) l.directed = true;
     this.afterLinkEdit();
   }
 
@@ -585,8 +634,8 @@ export abstract class Editor {
 
   private dragMoved = false;
 
-  /** A node drag began (the pointer passed the tap slop); `alone` = move only this node. Overrides must call super. */
-  protected dragStart(_node: GraphNode, _alone = false): void {
+  /** A node drag began (the pointer passed the tap slop) by grabbing it at `at`; `alone` = move only this node. Overrides must call super. */
+  protected dragStart(_node: GraphNode, _alone = false, _at?: Point): void {
     this.dragMoved = false;
   }
 
@@ -692,7 +741,10 @@ export abstract class Editor {
   scene(): Scene {
     return buildScene(this, {
       screenSized: this.screenSizedScene,
+      focus: () => this.sceneFocus(),
+      under: out => this.sceneUnder(out),
       linkText: l => this.sceneLinkText(l),
+      linkLook: l => this.sceneLinkLook(l),
       afterLink: (out, l, i) => this.sceneAfterLink(out, l, i),
       nodes: (out, focus, near) => this.sceneNodes(out, focus, near),
       overlay: out => this.sceneOverlay(out),
@@ -701,8 +753,14 @@ export abstract class Editor {
 
   /** Link text and arrowheads keep their size on screen (true) or scale with the zoom (false). */
   protected readonly screenSizedScene: boolean = true;
+  /** The node whose links and neighbours stand out while everything else is dimmed. */
+  protected sceneFocus(): GraphNode | null { return this.hover || this.selected; }
+  /** Drawn below everything else. */
+  protected sceneUnder(_out: DrawCommand[]): void {}
   /** Text drawn at the middle of a link: the weight by default. */
   protected sceneLinkText(l: GraphLink): string { return l.weight === undefined ? '' : String(l.weight); }
+  /** A link's line and what is drawn at its ends: an arrowhead at the target of directed links by default. */
+  protected sceneLinkLook(l: GraphLink): LinkLook { return l.directed ? { target: 'arrow' } : {}; }
   /** Drawn right after each link. */
   protected sceneAfterLink(_out: DrawCommand[], _l: GraphLink, _index: number): void {}
   /** The colour a node is drawn in, by this flavour's rule and the current theme. */
@@ -737,7 +795,10 @@ export abstract class Editor {
   }
 
   /** Link geometry centre to centre, including any bend points. Subclasses may route around nodes. */
-  linkPoints(l: GraphLink): Point[] {
+  linkPoints(l: GraphLink): Point[] { return this.straightPoints(l); }
+
+  /** Straight lines, curved apart where several links join the same two nodes, and loops for links from a node to itself. */
+  protected straightPoints(l: GraphLink): Point[] {
     if (l.s === l.t) return this.loopPoints(l);
     const same = this.graph.links.filter(o => (o.s === l.s && o.t === l.t) || (o.s === l.t && o.t === l.s));
     if (same.length < 2) return [l.s, l.t];

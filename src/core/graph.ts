@@ -9,6 +9,8 @@ export function nodeToData(n: GraphNode): NodeData {
   if (n.data) d.data = cloneData(n.data);
   if (n.weight !== undefined) d.weight = n.weight;
   if (n.notes.length) d.notes = n.notes.map(noteToData);
+  if (n.members.length) d.members = [...n.members];
+  if (n.parent) d.parent = n.parent.id;
   return d;
 }
 
@@ -24,6 +26,10 @@ export function linkToData(l: GraphLink): LinkData {
   const d: LinkData = { source: l.s.id, target: l.t.id };
   if (l.directed) d.directed = true;
   if (l.label) d.label = l.label;
+  if (l.kind) d.kind = l.kind;
+  if (l.sourceLabel) d.sourceLabel = l.sourceLabel;
+  if (l.targetLabel) d.targetLabel = l.targetLabel;
+  if (l.parent) d.parent = l.parent.id;
   if (l.weight !== undefined) d.weight = l.weight;
   if (l.waypoints) d.waypoints = l.waypoints.map(p => ({ ...p }));
   return d;
@@ -36,12 +42,32 @@ export const validWeight = (w: unknown): number | undefined => (typeof w === 'nu
 export const noteOffset = ({ dx, dy }: Pick<NoteData, 'dx' | 'dy'>): GraphNote['offset'] =>
   (Number.isFinite(dx) && Number.isFinite(dy) ? { x: dx!, y: dy! } : null);
 
+/** Sets a link's kind and end texts from data; empty text means none. */
+function setLinkText(link: GraphLink, l: LinkData): void {
+  for (const key of ['kind', 'sourceLabel', 'targetLabel'] as const) {
+    if (l[key]) link[key] = String(l[key]);
+  }
+}
+
 function notesFromData(owner: GraphNode, notes: NoteData[] | undefined): GraphNote[] {
   if (notes == null) return [];
   if (!Array.isArray(notes) || notes.some(note => typeof note?.text !== 'string')) {
     throw new Error('Node notes must be an array of { text, dx?, dy? }');
   }
   return notes.map(note => ({ owner, text: note.text, offset: noteOffset(note) }));
+}
+
+/** Checks a node's member lines and copies them. */
+export function memberLines(members: string[] | undefined | null): string[] {
+  if (members == null) return [];
+  if (!Array.isArray(members) || members.some(m => typeof m !== 'string')) throw new Error('Node members must be an array of strings');
+  return [...members];
+}
+
+/** Whether `node` is `container` or lies inside it, at any depth. */
+export function isInside(node: GraphNode | null, container: GraphNode): boolean {
+  for (let n = node; n; n = n.parent) if (n === container) return true;
+  return false;
 }
 
 /** Graph model: nodes, links and the operations that keep them consistent. */
@@ -66,16 +92,23 @@ export class Graph {
         pinned: n.pinned ?? (n.x != null && n.y != null),
         weight: validWeight(n.weight),
         notes: [],
+        members: memberLines(n.members),
+        parent: null,
       };
       node.notes = notesFromData(node, n.notes);
       byId.set(node.id, node);
       return node;
+    });
+    data.nodes.forEach((n, i) => {
+      if (n.parent != null) this.setParent(this.nodes[i], byId.get(n.parent) ?? null);
     });
     this.links = [];
     for (const l of data.links) {
       const s = byId.get(l.source), t = byId.get(l.target);
       const link = s && t ? this.addLink(s, t, !!l.directed) : null;
       if (link && l.label) link.label = l.label;
+      if (link) setLinkText(link, l);
+      if (link && l.parent != null) link.parent = byId.get(l.parent);
       if (link) link.weight = validWeight(l.weight);
       if (link && l.waypoints !== undefined) {
         if (!Array.isArray(l.waypoints) || l.waypoints.length < 2 || l.waypoints.some((p, i, points) =>
@@ -99,7 +132,7 @@ export class Graph {
     const node: GraphNode = {
       id: 'n' + Date.now() + Math.floor(Math.random() * 1000),
       label: 'New', group: linkTo ? linkTo.group : 0,
-      x: pos.x, y: pos.y, vx: 0, vy: 0, deg: 0, pinned: false, notes: [],
+      x: pos.x, y: pos.y, vx: 0, vy: 0, deg: 0, pinned: false, notes: [], members: [], parent: null,
     };
     this.nodes.push(node);
     if (linkTo) this.addLink(linkTo, node, directed);
@@ -128,6 +161,16 @@ export class Graph {
   removeNode(node: GraphNode): void {
     this.links.filter(l => l.s === node || l.t === node).forEach(l => this.removeLink(l));
     this.nodes = this.nodes.filter(n => n !== node);
+    // What was inside it stays, one level up
+    for (const n of this.nodes) if (n.parent === node) n.parent = node.parent;
+    for (const l of this.links) if (l.parent === node) l.parent = node.parent ?? undefined;
+  }
+
+  /** Puts a node inside another one (null = at the top level). Refused when that would put a node inside itself. */
+  setParent(node: GraphNode, parent: GraphNode | null): boolean {
+    if (node.parent === parent || (parent && isInside(parent, node))) return false;
+    node.parent = parent;
+    return true;
   }
 
   addNote(owner: GraphNode, data: NoteData): GraphNote {

@@ -15,8 +15,9 @@ const EXPORT: Record<DataFormat, (data: GraphData) => string> = {
   dot: graphToDot,
 };
 
-/** Writes the graph in the given format. Throws when Mermaid/DOT cannot represent it. */
-export const exportGraph = (format: DataFormat, data: GraphData): string => EXPORT[format](data);
+/** Writes the graph in the given format; `sequence` = it is a sequence diagram, whose nodes have an order. Throws when Mermaid/DOT cannot represent it. */
+export const exportGraph = (format: DataFormat, data: GraphData, sequence = false): string =>
+  (format === 'text' ? graphToText(data, { nodeOrder: sequence }) : EXPORT[format](data));
 
 /** Only flowcharts can import diagrams; every mode reads text and JSON. */
 export const canImport = (format: DefinitionFormat, flowchart: boolean): boolean => format === 'text' || flowchart;

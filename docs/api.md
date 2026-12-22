@@ -3,10 +3,11 @@
 [Home](../README.md) · [Guide](guide.md) · [Data and text format](data-format.md)
 
 - [Entry points](#entry-points)
-- [React components](#react-components): [shared props](#props-shared-by-both), [NodeGraph props](#nodegraph-props), [FlowChart props](#flowchart-props), [ref handle](#ref-handle)
+- [React components](#react-components): [shared props](#props-shared-by-all), [NodeGraph props](#nodegraph-props), [FlowChart props](#flowchart-props), [UML diagram props](#uml-diagram-props), [ref handle](#ref-handle)
 - [Flowchart features](#flowchart-features): routing, auto-layout, [validation](#validation), [run mode](#run-mode)
+- [UML diagrams](#uml-diagrams): layout, containers, links, [sequence diagrams](#sequence-diagrams)
 - [Mermaid and DOT](#mermaid-and-dot)
-- [Using both in one app](#using-both-in-one-app)
+- [Using several in one app](#using-several-in-one-app)
 - [Without the React components](#without-the-react-components): mounting, events, [input from other platforms](#input-from-other-platforms), [drawing elsewhere](#drawing-elsewhere)
 - [All exports](#all-exports)
 
@@ -16,16 +17,18 @@
 |---|---|
 | `@n1ppe/nodeflow/graph` | `NodeGraph`, `mountNodeGraph`, `ForceEditor`, forces, and the shared data/format API |
 | `@n1ppe/nodeflow/flowchart` | `FlowChart`, `mountFlowchart`, `FlowEditor`, layout, validation, run mode, diagram import, and the shared data/format API |
+| `@n1ppe/nodeflow/uml` | `ClassDiagram`, `UseCaseDiagram`, `StateDiagram`, `ActivityDiagram`, `SequenceDiagram`, `mountUml`, `mountSequence`, their editors, and the shared data/format API |
 | `@n1ppe/nodeflow/ai` | `graphFormatPrompt`, `GRAPH_FORMAT_PROMPT`, `loadFromAIText`, `cleanAIText` only, without React: for servers that call the AI |
 | `@n1ppe/nodeflow` | everything |
 
-Each dedicated entry only bundles its own flavour: the flowchart build has no physics code and the force build has no flowchart layout or validation. `react` and `react-dom` are required peer dependencies for every entry except `./ai`, which imports no React.
+Each dedicated entry only bundles its own flavour: the flowchart and UML builds have no physics code, the force build has no layered layout or link routing, and the flowchart build has no UML code. `react` and `react-dom` are required peer dependencies for every entry except `./ai`, which imports no React.
 
 ## React components
 
 ```tsx
 import { NodeGraph, type NodeGraphHandle } from '@n1ppe/nodeflow/graph';
 import { FlowChart, type FlowChartHandle } from '@n1ppe/nodeflow/flowchart';
+import { ClassDiagram, type UmlDiagramHandle } from '@n1ppe/nodeflow/uml';
 
 <div style={{ height: 600 }}>
   <NodeGraph
@@ -40,15 +43,15 @@ import { FlowChart, type FlowChartHandle } from '@n1ppe/nodeflow/flowchart';
 
 The components fill their parent, so give the parent a height. Every prop is optional, and callbacks are opt-in: the library never shows UI of its own (no popups or menus); it only reports what happened.
 
-### Props shared by both
+### Props shared by all
 
 | Prop | Type | Default | What it does |
 |---|---|---|---|
-| `data` | `GraphData` | | The graph to show. Reloads (layout restarts) when the object identity changes; passing back the graph from `onChange` does not reset the layout. Nodes with `x`/`y` are pinned unless `pinned` is set. `NodeGraph` scatters nodes without a position near the centre and lets physics place them; `FlowChart` arranges the whole chart if any node has no position. |
-| `directed` | `boolean` | `false` (NodeGraph), `true` (FlowChart) | New links drawn in the editor get arrows. Per link: `directed: true` in the data. |
+| `data` | `GraphData` | | The graph to show. Reloads (layout restarts) when the object identity changes; passing back the graph from `onChange` does not reset the layout. Nodes with `x`/`y` are pinned unless `pinned` is set. `NodeGraph` scatters nodes without a position near the centre and lets physics place them; `FlowChart` and the UML diagrams arrange everything if any node has no position (`SequenceDiagram` always does). |
+| `directed` | `boolean` | `false` (`NodeGraph`, `UseCaseDiagram`), `true` (others) | New links drawn in the editor get arrows. Per link: `directed: true` in the data. |
 | `linkStyle` | `{ color?, width?, dashed? }` | thin translucent white | Link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours. |
 | `theme` | `'dark' \| 'light' \| Theme` | `'dark'` | Colours of everything on the canvas, and the wrapper's background. See [Themes](#themes). |
-| `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes and notes still works. |
+| `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes and notes still works, but doesn't move nodes between UML containers. |
 | `tool` | `'move' \| 'link' \| 'select'` | `'move'` | What dragging does, for touch screens that have no modifier keys. `'link'` draws a link from the pressed node to the one released on; `'select'` box-selects on empty space and toggles tapped nodes (dragging a node still moves it). Shift (link), Ctrl/Cmd (select) and Alt (move one node) override it per gesture. |
 | `onChange` | `(data, { kind }) => void` | | Called once per action that changed the graph, with the full `GraphData`. See [`onChange` kinds](#onchange-kinds) below. |
 | `onSelectionChange` | `(selection) => void` | | `{ node, link, note, nodes }` of the current selection; `note` is `{ node, index, text, dx?, dy? }` (its node's id and its place in that node's `notes`), and `nodes` lists every selected node (Ctrl+click, Ctrl+drag box select, Ctrl+A; Esc clears; Delete removes them all). Not called again when the selected node is clicked again; use `onNodeClick` for clicks. |
@@ -57,7 +60,7 @@ The components fill their parent, so give the parent a height. Every prop is opt
 | `onContextMenu` | `(info) => void` | | Right-click or touch long press: `{ node, link, note, x, y, world }`, with the selection updated to what is under the pointer. The browser menu is suppressed only while this is set. Pair it with the handle's `addNodeAt(world)` and `selectAll()`. |
 | `className`, `style` | | | Applied to the wrapper `div` around the canvas (default background: the theme's `background`). |
 
-<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, direction, notes, root) and `'layout'` for positions, note offsets, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Undo and redo are reported too, with the kind of the change they revert. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
+<a id="onchange-kinds"></a>**`onChange` kinds.** `kind` is `'edit'` for structure and metadata (nodes, links, labels, kinds, data, weights, members, containers, direction, notes, root, the order of messages) and `'layout'` for positions, note offsets, link routes and pins (drag end, arrange/auto-layout, segment and endpoint drags, refresh route, pin). A drag reports once, when it ends. Undo and redo are reported too, with the kind of the change they revert. It is not called on `data` reloads or for physics movement. To save everything, ignore `kind`; to count edits, skip `'layout'`.
 
 ### Undo and redo
 
@@ -95,9 +98,20 @@ Every change reported to `onChange`, edit or layout, is one undo step. On the ca
 | `nodeMaxWidth` | `number` | `200` | Widest a node grows, in world units, before its title wraps onto more lines. Decisions also grow taller, since a diamond only fits text in its middle. The first auto-layout uses it; changing it later doesn't move nodes. |
 | `onRunChange` | `(state: RunState) => void` | | Called when a run starts, steps or stops. See [Run mode](#run-mode). |
 
+### UML diagram props
+
+`ClassDiagram`, `UseCaseDiagram`, `StateDiagram` and `ActivityDiagram` take the same props:
+
+| Prop | Type | Default | What it does |
+|---|---|---|---|
+| `grid` | `number` | `10` | Snap size for dragged nodes; `0` turns snapping off. |
+| `nodeMaxWidth` | `number` | `260` | Widest a node grows, in world units, before its title and members wrap. Changing it doesn't move nodes. |
+
+`SequenceDiagram` takes only `nodeMaxWidth` (default `160`, for the participants' heads). It has no `directed` prop: messages always have a direction.
+
 ### Ref handle
 
-Both components:
+All components:
 
 | Method | What it does |
 |---|---|
@@ -109,18 +123,19 @@ Both components:
 | `addNodeAt({ x, y })` | Adds a node at a world position (e.g. `world` from `onContextMenu`), linked to the selected node if there is one. |
 | `selectAll()` | Selects every node. |
 | `deleteSelected()` | Removes the selected link or note, or else every selected node. |
-| `updateNode(id, patch)` | Changes `label`, `kind`, `data` or `weight`; fields left out are unchanged, and `null` clears `kind`, `data` or `weight`. |
+| `updateNode(id, patch)` | Changes `label`, `kind`, `data`, `weight`, `members` or `parent`; fields left out are unchanged, and `null` clears any but `label`. |
 | `addNote(id, note?)` | Attaches a [note](data-format.md#notes) `{ text, dx?, dy? }` to a node and selects it. Without `dx`/`dy` it sits beside the node; without `note` it reads "New note". |
 | `updateNote(id, index, patch)` | Changes `text`, `dx` or `dy` of the node's note at `index` in its `notes`; `{ dx: null, dy: null }` puts it back beside the node. |
 | `removeNote(id, index)` | Removes that note. |
 | `editSelectedNote(text?)` | Sets the text of the selected note; without `text` it asks through `onNoteEdit`, or a prompt when that isn't set. |
 | `renameSelected(label?)` | Renames the selected node; prompts when no label is given. |
 | `labelSelectedEdge(label?)` | Sets the text on the selected link; prompts when no label is given. |
-| `weightSelected(weight?)` | Sets the weight of the selected link, or the selected node if no link is selected; prompts when omitted, and `null` or empty clears it. `NodeGraph` only: `FlowChart` ignores weights. |
-| `toggleDirected()` | Turns the arrow on the selected link on or off. |
-| `reverseSelectedEdge()` | Flips the selected link (and makes it directed). |
+| `updateSelectedEdge(patch)` | Changes `label`, `kind`, `sourceLabel`, `targetLabel` or `directed` of the selected link; fields left out are unchanged, and `null` or empty clears a text. |
+| `weightSelected(weight?)` | Sets the weight of the selected link, or the selected node if no link is selected; prompts when omitted, and `null` or empty clears it. `NodeGraph` only: the others ignore weights. |
+| `toggleDirected()` | Turns the arrow on the selected link on or off. Does nothing in UML diagrams where the link's kind always has one. |
+| `reverseSelectedEdge()` | Flips the selected link (and makes it directed, unless its ends already show the direction). End texts stay with their nodes. |
 | `fitView()` | Zooms and pans so the whole graph is visible. |
-| `nodeColor(id)` | The colour the node is drawn in right now, or `null` if there is no such node. `FlowChart`: the theme's colour for its kind, otherwise the palette colour for its group. `NodeGraph`: the `nodeColor` prop if set, otherwise the palette colour for its group (kinds don't change it). |
+| `nodeColor(id)` | The colour the node is drawn in right now, or `null` if there is no such node. `FlowChart` and the UML diagrams: the theme's colour for its kind, otherwise the palette colour for its group. `NodeGraph`: the `nodeColor` prop if set, otherwise the palette colour for its group (kinds don't change it). |
 | `undo()` / `redo()` | Steps back or forward one change; see [Undo and redo](#undo-and-redo). Return `false` when there is nothing to undo or redo. |
 | `canUndo()` / `canRedo()` | Whether `undo()` / `redo()` would do something, e.g. for enabling buttons. Read them again in `onChange`. |
 | `batch(fn)` | Runs several handle calls as one action: one `onChange` and one undo step. |
@@ -151,6 +166,23 @@ Both components:
 | `validate()` | Checks the chart and returns `FlowIssue[]`; see [Validation](#validation). |
 | `clearIssues()` | Removes the validation highlights. |
 | `runStart()`, `runStep(choice?)`, `runStop()` | Run mode; each returns the new `RunState`. See [Run mode](#run-mode). |
+
+`ClassDiagram`, `UseCaseDiagram`, `StateDiagram` and `ActivityDiagram` add:
+
+| Method | What it does |
+|---|---|
+| `autoLayout(direction?)` | Arranges the diagram in layers, `'TB'` or `'LR'`. Without a direction: left to right for use cases, top to bottom for the others. |
+| `cycleKind()` | Steps the selected node, or else the selected link, through the kinds of this type of diagram. |
+| `addMember(text?)` | Adds a line below the selected node's title; prompts when no text is given. |
+| `editMember(id, index, text?)` | Changes the node's member at `index` in its `members`; prompts when no text is given, and an empty text removes the line. |
+| `resetSelectedRoute()` | Recalculates the selected link's route, discarding its manual bends and attachment points. |
+
+`SequenceDiagram` adds:
+
+| Method | What it does |
+|---|---|
+| `cycleKind()` | Steps the selected message through call, async and reply, a participant through box and actor, or a fragment through alt, opt, loop and par. |
+| `addFragment(kind?, label?)` | Draws a fragment (`'alt'` by default, `'opt'`, `'loop'` or `'par'`) around the selected message, with `label` as its condition. `'else'` starts another branch of the fragment the message is in, from that message on. |
 
 ## Flowchart features
 
@@ -204,6 +236,29 @@ A run walks the chart node by node from the start node, highlighting the path. U
 
 Without a canvas, `new FlowRunner(data)` does the same with `start()`, `step(choice?)`, `reset()` and `state`.
 
+## UML diagrams
+
+What the kinds, members and containers mean and look like is in [Data and text format](data-format.md#uml-diagrams). `UML_KINDS[type]` lists each diagram's `{ nodes, links }` kinds, e.g. for a menu.
+
+- **Layout**: `autoLayout` puts superclasses above subclasses and wholes above parts, lines nodes up with the ones they are linked to, and arranges the contents of each container first. Swimlanes become columns that the flow runs down through.
+- **Containers**: dropping a node inside a container puts it in, dropping it outside takes it out (one `'edit'` change); the container it would go into is highlighted while dragging. With Alt the node stays in its container, which stretches. Dragging a container by its title or border moves everything in it. The inside of a container is empty canvas: drag it to pan, double-click it to add a node there.
+- **Links** are routed around nodes like in a flowchart, but meet them anywhere along their sides, so that links to the same node don't run on top of each other. Generalizations join at their superclass. Labels move aside when they would cover each other. Drag a segment to adjust it, or an endpoint handle of the selected link to attach it elsewhere; press U to go back. Use case diagrams have straight lines instead, which can't be adjusted.
+- **Members**: press M to add one, double-click one to edit it.
+
+```tsx
+import { ClassDiagram, parseText, UML_KINDS, type UmlDiagramHandle } from '@n1ppe/nodeflow/uml';
+
+<ClassDiagram ref={ref} data={parseText('Dog | +bark(): void\nDog -> Animal :: inheritance')} />
+// ref.current.updateNode('Dog', { members: ['+bark(): void', '+sleep(): void'], kind: 'abstract' });
+// ref.current.updateSelectedEdge({ kind: 'composition', sourceLabel: '1', targetLabel: '0..*' });
+```
+
+### Sequence diagrams
+
+- All positions follow from the order of the data, so there is no layout to run: dragging a participant or a message changes its place in the order. Moving participants is a `'layout'` change, moving messages an `'edit'`.
+- Dragging a message past the edge of a fragment moves it in or out. A link drawn between two lifelines becomes a message at the height where it was drawn.
+- Save them as JSON, or with `toText()`. When you use `graphToText` yourself, pass `{ nodeOrder: true }` so the participants keep their order.
+
 ## Mermaid and DOT
 
 | Function | Exported from | Does |
@@ -220,7 +275,7 @@ ref.current!.load(parseMermaid(diagram));
 
 See [Mermaid and DOT](data-format.md#mermaid-and-dot) for the syntax, shape inference and what is not preserved. The handle's `loadText` accepts only JSON or nodeFlow text, not diagrams.
 
-## Using both in one app
+## Using several in one app
 
 They are separate components, so switch between them with state and carry the graph across with `getData()`:
 
@@ -236,9 +291,9 @@ When going to a flowchart, drop `x`/`y` from the nodes if you want it to arrange
 
 ## Without the React components
 
-`mountNodeGraph(canvas)` and `mountFlowchart(canvas, maxWidth?)` put an editor on a `<canvas>` you already have, sized with CSS. They return `{ editor, destroy }`; `destroy()` stops the frame loop and removes the listeners. `react` and `react-dom` must still be installed, because every entry point imports React. A [plain web page example](guide.md#a-plain-web-page-no-react-components) is in the guide.
+`mountNodeGraph(canvas)`, `mountFlowchart(canvas, maxWidth?)`, `mountUml(canvas, type, maxWidth?)` (`type` is `'class'`, `'usecase'`, `'state'` or `'activity'`) and `mountSequence(canvas, maxWidth?)` put an editor on a `<canvas>` you already have, sized with CSS. They return `{ editor, destroy }`; `destroy()` stops the frame loop and removes the listeners. `react` and `react-dom` must still be installed, because every entry point imports React. A [plain web page example](guide.md#a-plain-web-page-no-react-components) is in the guide.
 
-`editor` is a `ForceEditor` or `FlowEditor` with the same actions as the ref handle (`loadGraph`, `fitView`, `updateNode`, `deleteSelected`, `arrange`, `autoLayout`, `validate`, `runStart`, ...), and `editor.graph` holds the live graph. Subscribe with `editor.on(event, fn)`, which returns a function that unsubscribes:
+`editor` is a `ForceEditor`, `FlowEditor`, `UmlEditor` or `SequenceEditor` with the same actions as the ref handle (`loadGraph`, `fitView`, `updateNode`, `deleteSelected`, `arrange`, `autoLayout`, `validate`, `runStart`, ...), and `editor.graph` holds the live graph. Subscribe with `editor.on(event, fn)`, which returns a function that unsubscribes:
 
 | Event | Payload |
 |---|---|
@@ -275,7 +330,7 @@ editor.keyDown('Delete');   // keyboard shortcuts; keyDown('a', { ctrl: true }) 
 | Long press (touch) | held 500ms without moving: opens the context menu |
 | Pinch | two fingers zoom and pan |
 
-`keyDown` handles Delete/Backspace, Escape, Ctrl+A, Ctrl+Z (undo), Ctrl+Shift+Z and Ctrl+Y (redo), F2 (rename, or edit the selected note), N (add a note to the selected node), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in a flowchart. It returns whether it used the key.
+`keyDown` handles Delete/Backspace, Escape, Ctrl+A, Ctrl+Z (undo), Ctrl+Shift+Z and Ctrl+Y (redo), F2 (rename, or edit the selected note), N (add a note to the selected node), W (weight), D (arrow on/off) and R (reverse), plus U (reset route), K (cycle kind) and L (label link) in flowcharts and UML diagrams, M (add a member) in UML diagrams, and F (add a fragment) in sequence diagrams. It returns whether it used the key.
 
 ### Themes
 
@@ -293,7 +348,7 @@ const paper: Theme = { ...LIGHT_THEME, background: '#fffdf6', palette: ['#355070
 |---|---|
 | `background` | The canvas, and the box behind link labels. |
 | `nodeText` | Titles on filled nodes and the flowchart's data dot. |
-| `outsideLabel` | Titles drawn above nodes too small to hold them. |
+| `outsideLabel` | Titles drawn above nodes too small to hold them, and of UML containers and actors; UML start, end and fork marks. |
 | `selected`, `selectedText` | The selected link and its label. |
 | `highlight` | Selected and pinned node rings, links of the hovered or selected node. |
 | `handle` | Fill of the selected flowchart link's endpoint handles. |
@@ -306,6 +361,9 @@ const paper: Theme = { ...LIGHT_THEME, background: '#fffdf6', palette: ['#355070
 | `flagged`, `visited`, `current` | Flowchart validation flags, and the run's visited path and current node. |
 | `palette` | Node colours, picked by group. `nodeColor` overrides it in `NodeGraph`. |
 | `kinds` | Flowchart node colours by kind (`start`, `end`, `decision`, `io`); other kinds use `palette`. |
+| `umlKinds` | UML node colours by kind (`interface`, `abstract`, `enum`, `actor`, `choice`, `decision`, `merge`, `object`); other kinds use `palette`. |
+| `compartment`, `compartmentText` | The lists of members below a UML node's title. Also the bars and fragment labels of sequence diagrams. |
+| `container`, `containerBorder` | UML containers and fragments: background and outline. Lifelines use the outline's colour. |
 
 Without React, set `editor.theme` to a `Theme` object; the next frame uses it.
 
@@ -324,7 +382,7 @@ The editor describes every frame as a `Scene` that is independent of the browser
 
 - **Coordinates** and sizes are in world units: apply `editor.viewport` (`screen = world * k + (x, y)`).
 - **Style**: every command may carry `fill` (painted first), `stroke` with `lineWidth`, `dash` (world units) and `alpha` (0–1).
-- **Tags**: each command says what it shows, with `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`, `'note'`, `'note-text'`, `'note-tether'`) and `node` (id), `link` (index in the graph's links) or `note` (index in the node's `notes`, next to `node`). This is handy for tests and for hit areas of your own.
+- **Tags**: each command says what it shows, with `role` (`'node'`, `'node-ring'`, `'label'`, `'link'`, `'arrow'`, `'link-label'`, `'run-path'`, `'handle'`, `'group'`, `'marquee'`, `'rubber-band'`, `'weight'`, `'data-dot'`, `'note'`, `'note-text'`, `'note-tether'`; in UML diagrams also `'member'`, `'divider'`, `'container'`, `'link-end-label'`, `'lifeline'`, `'activation'`) and `node` (id), `link` (index in the graph's links) or `note` (index in the node's `notes`, next to `node`). This is handy for tests and for hit areas of your own.
 - **Text widths** come from a canvas by default. Without a DOM, call `setTextMeasurer((text, size) => width)` before mounting (sizes computed earlier are cached); `null` restores the default.
 
 ## All exports
@@ -333,15 +391,15 @@ From every entry point:
 
 | Export | What |
 |---|---|
-| `Editor` | Base class of `ForceEditor` and `FlowEditor`. |
-| `parseText`, `graphToText` | Text format → `GraphData` and back. |
+| `Editor` | Base class of every editor. |
+| `parseText`, `graphToText(data, options?)` | Text format → `GraphData` and back. `{ nodeOrder: true }` keeps the order of the nodes, for sequence diagrams. |
 | `parseDefinition` | Text format or JSON → `GraphData` (what `loadText` uses); throws on invalid input. |
 | `graphToMermaid`, `graphToDot` | Diagram export. |
 | `graphFormatPrompt(type?)`, `GRAPH_FORMAT_PROMPT`, `loadFromAIText`, `cleanAIText` | Generating graphs with an AI; see [Generating graphs with AI](data-format.md#generating-graphs-with-ai). |
 | `randomGraphData(n = 40)` | A random connected graph with five colour groups, for trying things out. |
 | `DARK_THEME`, `LIGHT_THEME` | The built-in themes; see [Themes](#themes). |
 | `paintScene`, `setTextMeasurer` | Drawing; see [Drawing elsewhere](#drawing-elsewhere). |
-| Types | `GraphData`, `NodeData`, `LinkData`, `NoteData`, `AttachedNote`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `NotePatch`, `NoteRect`, `LinkStyle`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `KeyModifiers`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
+| Types | `GraphData`, `NodeData`, `LinkData`, `NoteData`, `AttachedNote`, `NodeId`, `Selection`, `ContextMenuInfo`, `GraphProps`, `GraphHandle`, `NodePatch`, `LinkPatch`, `NotePatch`, `NoteRect`, `LinkStyle`, `LinkLook`, `LinkEnd`, `TextOptions`, `Theme`, `ThemeOption`, `Tool`, `ChangeEvent`, `CommitKind`, `EditorEvents`, `KeyModifiers`, `PointerInput`, `PointerType`, `GestureOverrides`, `Cursor`, `NodeShape`, `GraphView`, `Scene`, `DrawCommand`, `DrawStyle`, `DrawTag`, `SceneRole`, `TextMeasurer`, `AIGraphResult`, `AIGraphType` |
 
 From `@n1ppe/nodeflow/graph`:
 
@@ -363,6 +421,16 @@ From `@n1ppe/nodeflow/flowchart`:
 | `FLOW_KINDS` | The kinds a flowchart draws specially, with their shape (their colours are in the theme's `kinds`). |
 | `parseMermaid`, `parseDot` | Diagram import. |
 | Types | `FlowChartProps`, `FlowChartHandle`, `FlowDirection`, `LayoutOptions`, `FlowIssue`, `FlowShape`, `RunChoice`, `RunState` |
+
+From `@n1ppe/nodeflow/uml`:
+
+| Export | What |
+|---|---|
+| `ClassDiagram`, `UseCaseDiagram`, `StateDiagram`, `ActivityDiagram`, `mountUml`, `UmlEditor` | Components, mount helper and editor (`new UmlEditor('class')`). |
+| `SequenceDiagram`, `mountSequence`, `SequenceEditor` | The same for sequence diagrams. |
+| `UML_KINDS` | The node and link kinds of each type of diagram. |
+| `SEQUENCE_FRAGMENTS` | The node kinds that are fragments. |
+| Types | `UmlType`, `UmlGraphType` (all but `'sequence'`), `UmlDiagramProps`, `UmlDiagramHandle`, `UmlDiagramComponent`, `SequenceDiagramProps`, `SequenceDiagramHandle`, `FlowDirection` |
 
 `@n1ppe/nodeflow` exports all of the above.
 

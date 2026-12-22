@@ -19,6 +19,10 @@ export interface NodeData {
   weight?: number;
   /** Blocks of text attached to the node; they move with it. */
   notes?: NoteData[];
+  /** Lines listed below the title in UML diagrams: a class's attributes and operations, an enum's values, a state's actions. */
+  members?: string[];
+  /** The node this one is drawn inside, in UML diagrams: a package, system boundary, composite state or swimlane. */
+  parent?: NodeId;
 }
 
 /** A block of text attached to a node. It isn't part of the graph itself: links, physics, validation and runs ignore it. */
@@ -43,8 +47,16 @@ export interface LinkData {
   target: NodeId;
   /** Draws an arrow from source to target. Default: false. */
   directed?: boolean;
-  /** Text on the link (drawn by flowcharts, e.g. "Yes" / "No"). */
+  /** Text on the link (drawn by flowcharts and UML diagrams, e.g. "Yes" / "No"). */
   label?: string;
+  /** Free-form type tag (e.g. "inheritance", "composition", "include"). UML diagrams draw known kinds with their own line and ends. */
+  kind?: string;
+  /** Text beside the source's end of the link in UML diagrams, e.g. a multiplicity ("1", "0..*"). */
+  sourceLabel?: string;
+  /** Text beside the target's end. */
+  targetLabel?: string;
+  /** The node this link is drawn inside: a loop or alternative around messages of a sequence diagram. */
+  parent?: NodeId;
   /** Numeric weight (distance, cost...) for traversal algorithms. Unset = no weight. */
   weight?: number;
   /** Manual flowchart route in world coordinates, excluding the node centres. Preserved in JSON. */
@@ -71,6 +83,9 @@ export interface GraphNode {
   pinned: boolean;
   weight?: number;
   notes: GraphNote[];
+  members: string[];
+  /** The node this one is drawn inside, or null. Never forms a cycle. */
+  parent: GraphNode | null;
 }
 
 /** Internal note. Its position always follows from the owner's, so whatever moves the node moves the note. */
@@ -86,6 +101,11 @@ export interface GraphLink {
   t: GraphNode;
   directed: boolean;
   label?: string;
+  kind?: string;
+  sourceLabel?: string;
+  targetLabel?: string;
+  /** The node this link is drawn inside, if any. */
+  parent?: GraphNode;
   weight?: number;
   waypoints?: { x: number; y: number }[];
 }

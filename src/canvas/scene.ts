@@ -5,8 +5,9 @@ import { noteCards, noteTethers } from './note.js';
 
 /** What a draw command shows, so tests and other painters can find things without knowing the geometry. */
 export type SceneRole =
-  | 'link' | 'arrow' | 'link-label' | 'run-path' | 'rubber-band'
-  | 'node' | 'node-ring' | 'label' | 'weight' | 'data-dot'
+  | 'link' | 'arrow' | 'link-label' | 'link-end-label' | 'run-path' | 'rubber-band'
+  | 'node' | 'node-ring' | 'label' | 'member' | 'divider' | 'container' | 'weight' | 'data-dot'
+  | 'lifeline' | 'activation'
   | 'note' | 'note-text' | 'note-tether'
   | 'group' | 'marquee' | 'handle';
 
@@ -49,11 +50,28 @@ export interface Scene {
 /** Shape geometry without style or tag, e.g. a node's silhouette. */
 export type DrawShape = DrawCommand extends infer C ? C extends DrawCommand ? Omit<C, keyof DrawTag | keyof DrawStyle> : never : never;
 
+/** What is drawn where a link meets a node. The triangle and the plain diamond are hollow. */
+export type LinkEnd = 'arrow' | 'open-arrow' | 'triangle' | 'diamond' | 'filled-diamond';
+
+/** How one link is drawn, on top of the editor's link style. */
+export interface LinkLook {
+  source?: LinkEnd;
+  target?: LinkEnd;
+  dashed?: boolean;
+  /** Its colour when nothing else sets one. Default: the theme's colour for directed or undirected links. */
+  color?: string;
+}
+
 /** What each flavour adds to the shared scene. */
 export interface SceneParts {
   /** Text sizes and arrowheads stay the same size on screen (true) or scale with the zoom (false). */
   screenSized: boolean;
   linkText(l: GraphLink): string;
+  linkLook(l: GraphLink): LinkLook;
+  /** The node whose surroundings stand out while everything else is dimmed: the hovered or selected one. */
+  focus(): GraphNode | null;
+  /** Drawn below everything else. */
+  under?(out: DrawCommand[]): void;
   /** Drawn right after a link (e.g. run highlighting). */
   afterLink?(out: DrawCommand[], l: GraphLink, index: number): void;
   nodes(out: DrawCommand[], focus: GraphNode | null, near: Set<GraphNode>): void;
@@ -61,16 +79,17 @@ export interface SceneParts {
   overlay?(out: DrawCommand[]): void;
 }
 
-/** Builds the frame: links, the link being drawn, the flavour's nodes, notes, then selection outlines, the selection box and the flavour's overlay. */
+/** Builds the frame: what the flavour puts below, links, the link being drawn, the flavour's nodes, notes, then selection outlines, the selection box and the flavour's overlay. */
 export function buildScene(editor: Editor, parts: SceneParts): Scene {
   const out: DrawCommand[] = [];
-  const { graph, selected, hover, linking, mouse } = editor;
+  const { graph, linking, mouse } = editor;
   const k = editor.viewport.k;
   const theme = editor.theme;
-  const focus = hover || selected;
+  const focus = parts.focus();
   const near = focus ? graph.neighborsOf(focus) : new Set<GraphNode>();
   const noteAlpha = (n: GraphNode) => (focus && !near.has(n) ? .25 : 1);
 
+  parts.under?.(out);
   graph.links.forEach((l, i) => {
     linkCommands(out, editor, parts, l, i, focus);
     parts.afterLink?.(out, l, i);
@@ -100,8 +119,8 @@ export function buildScene(editor: Editor, parts: SceneParts): Scene {
 /** Link outline from the source's border to the target's border, following any bend points. */
 export function linkPath(editor: Editor, l: GraphLink): Point[] {
   const pts = editor.linkPoints(l);
-  const from = editor.shape.boundary(l.s, pts[1].x, pts[1].y);
-  const tip = editor.shape.boundary(l.t, pts[pts.length - 2].x, pts[pts.length - 2].y);
+  const from = editor.shape.boundary(l.s, pts[1].x, pts[1].y, pts[0]);
+  const tip = editor.shape.boundary(l.t, pts[pts.length - 2].x, pts[pts.length - 2].y, pts[pts.length - 1]);
   return [from, ...pts.slice(1, -1), tip];
 }
 
@@ -110,40 +129,71 @@ function linkCommands(out: DrawCommand[], editor: Editor, parts: SceneParts, l: 
   const theme = editor.theme;
   const selected = l === editor.selectedEdge;
   const highlighted = focus && (l.s === focus || l.t === focus);
-  const { color, width = 1, dashed } = editor.linkStyle;
+  const look = parts.linkLook(l);
+  const { color, width = 1 } = editor.linkStyle;
+  const dashed = editor.linkStyle.dashed || look.dashed;
   const dimmed = !!focus && !highlighted && !selected;
   const stroke = selected ? theme.selected : highlighted ? theme.highlight
-    : color ? color : focus ? theme.linkDimmed : l.directed ? theme.linkDirected : theme.link;
+    : color ? color : focus ? theme.linkDimmed : look.color ?? (l.directed ? theme.linkDirected : theme.link);
   const style: DrawStyle = {
     stroke, alpha: color && dimmed ? .12 : 1,
     lineWidth: (selected ? Math.max(3, width + 2) : width) / k,
     dash: dashed ? [6 * width / k, 4 * width / k] : undefined,
   };
   const pts = linkPath(editor, l);
-  if (l.directed) {
-    // The line stops at the arrow base; the tip touches the target node's border
-    const tip = pts[pts.length - 1], prev = pts[pts.length - 2];
-    const dx = tip.x - prev.x, dy = tip.y - prev.y, len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len;
-    const size = Math.min(len, ((selected ? 14 : 10) + (width - 1) * 3) / (parts.screenSized ? k : 1));
-    const base = { x: tip.x - ux * size, y: tip.y - uy * size };
-    out.push({ type: 'poly', role: 'link', link: index, ...style, points: [...pts.slice(0, -1), base] });
-    out.push({ type: 'poly', role: 'arrow', link: index, fill: stroke, alpha: style.alpha, closed: true, points: [
+  const size = ((selected ? 14 : 10) + (width - 1) * 3) / (parts.screenSized ? k : 1);
+  // The line stops where its end markers begin; their tips touch the nodes' borders
+  const ends: DrawCommand[] = [];
+  const line = [...pts];
+  for (const [end, tip, prev] of [[look.source, 0, 1], [look.target, pts.length - 1, pts.length - 2]] as const) {
+    if (end) line[tip] = linkEnd(ends, end, pts[tip], pts[prev], size, { role: 'arrow', link: index }, style, theme.background);
+  }
+  out.push({ type: 'poly', role: 'link', link: index, ...style, points: line }, ...ends);
+
+  const text = parts.linkText(l);
+  if (text) linkLabel(out, editor, index, text, pathMidpoint(pts), parts.screenSized ? 1 / k : 1);
+}
+
+/** Length and half width of each end marker, relative to a plain arrowhead's length. */
+const END_SIZE: Record<LinkEnd, [number, number]> = {
+  arrow: [1, .4], 'open-arrow': [1.1, .5], triangle: [1.4, .75], diamond: [1.9, .55], 'filled-diamond': [1.9, .55],
+};
+
+/** Draws an end marker with its tip at `tip`, on a line coming from `prev`. Returns where the line should stop. */
+function linkEnd(out: DrawCommand[], end: LinkEnd, tip: Point, prev: Point, unit: number, tag: DrawTag, line: DrawStyle, background: string): Point {
+  const dx = tip.x - prev.x, dy = tip.y - prev.y, len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const size = Math.min(len, END_SIZE[end][0] * unit), half = size * END_SIZE[end][1] / END_SIZE[end][0];
+  const along = (d: number, side = 0) => ({ x: tip.x - ux * d - uy * side, y: tip.y - uy * d + ux * side });
+  const base = { x: tip.x - ux * size, y: tip.y - uy * size };
+  const { stroke, alpha, lineWidth } = line;
+  if (end === 'arrow') {
+    out.push({ type: 'poly', ...tag, fill: stroke, alpha, closed: true, points: [
       { x: tip.x, y: tip.y },
       { x: base.x - uy * size * .4, y: base.y + ux * size * .4 },
       { x: base.x + uy * size * .4, y: base.y - ux * size * .4 },
     ] });
-  } else {
-    out.push({ type: 'poly', role: 'link', link: index, ...style, points: pts });
+    return base;
   }
+  if (end === 'open-arrow') {
+    out.push({ type: 'poly', ...tag, stroke, alpha, lineWidth, points: [along(size, half), { x: tip.x, y: tip.y }, along(size, -half)] });
+    return tip;
+  }
+  const points = end === 'triangle'
+    ? [{ x: tip.x, y: tip.y }, along(size, half), along(size, -half)]
+    : [{ x: tip.x, y: tip.y }, along(size / 2, half), base, along(size / 2, -half)];
+  out.push({ type: 'poly', ...tag, fill: end === 'filled-diamond' ? stroke : background, stroke, alpha, lineWidth, closed: true, points });
+  return base;
+}
 
-  const text = parts.linkText(l);
-  if (!text) return;
-  const mid = pathMidpoint(pts), s = parts.screenSized ? 1 / k : 1;
+/** Text on a link, centred at `at` on a patch of background; `s` scales it. */
+export function linkLabel(out: DrawCommand[], editor: Editor, index: number, text: string, at: Point, s: number): void {
+  const { theme } = editor;
+  const selected = editor.graph.links[index] === editor.selectedEdge;
   const w = measureText(text, 12) * s + 10 * s;
-  out.push({ type: 'rect', role: 'link-label', link: index, fill: theme.background, x: mid.x - w / 2, y: mid.y - 9 * s, w, h: 18 * s, radius: 4 * s });
+  out.push({ type: 'rect', role: 'link-label', link: index, fill: theme.background, x: at.x - w / 2, y: at.y - 9 * s, w, h: 18 * s, radius: 4 * s });
   out.push({ type: 'text', role: 'link-label', link: index, fill: selected ? theme.selectedText : theme.linkText,
-    x: mid.x, y: mid.y + s, text, size: 12 * s, baseline: 'middle' });
+    x: at.x, y: at.y + s, text, size: 12 * s, baseline: 'middle' });
 }
 
 /** Small caption with a node's weight, centred at (x, y). */

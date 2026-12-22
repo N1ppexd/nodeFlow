@@ -4,7 +4,7 @@ export interface Theme {
   background: string;
   /** Titles drawn on filled nodes and the flowchart's data dot. */
   nodeText: string;
-  /** Titles drawn above nodes too small to hold them. */
+  /** Titles drawn above nodes too small to hold them, and on UML containers and actors; UML start, end and fork marks. */
   outsideLabel: string;
   /** Selected link. */
   selected: string;
@@ -48,6 +48,16 @@ export interface Theme {
   palette: string[];
   /** Flowchart node colours by kind (`start`, `end`, `decision`, `io`); other kinds use the palette. */
   kinds: Record<string, string>;
+  /** UML node colours by kind (e.g. `interface`, `enum`, `actor`); other kinds use the palette. */
+  umlKinds: Record<string, string>;
+  /** Background of the lists below a UML node's title. */
+  compartment: string;
+  /** Text of those lists. */
+  compartmentText: string;
+  /** Background of UML packages, system boundaries, composite states and lanes. */
+  container: string;
+  /** Their outline. */
+  containerBorder: string;
 }
 
 /** The default theme: light marks on a dark background. */
@@ -76,6 +86,14 @@ export const DARK_THEME: Theme = {
   current: '#ffd166',
   palette: ['#5ab0ff', '#ff7a7a', '#7be08c', '#ffd166', '#c792ea', '#ff9e64'],
   kinds: { start: '#7be08c', end: '#ff7a7a', decision: '#ffd166', io: '#c792ea' },
+  umlKinds: {
+    interface: '#c792ea', abstract: '#ff9e64', enum: '#ffd166',
+    actor: '#ffd166', choice: '#ffd166', decision: '#ffd166', merge: '#ffd166', object: '#c792ea',
+  },
+  compartment: '#1d222e',
+  compartmentText: '#dfe3ee',
+  container: '#ffffff0a',
+  containerBorder: '#5f6a85',
 };
 
 /** Dark marks on a light background. */
@@ -104,6 +122,14 @@ export const LIGHT_THEME: Theme = {
   current: '#b26a00',
   palette: ['#1c7ed6', '#e03131', '#2f9e44', '#b26a00', '#8e44ad', '#d9480f'],
   kinds: { start: '#2f9e44', end: '#e03131', decision: '#b26a00', io: '#8e44ad' },
+  umlKinds: {
+    interface: '#8e44ad', abstract: '#d9480f', enum: '#b26a00',
+    actor: '#b26a00', choice: '#b26a00', decision: '#b26a00', merge: '#b26a00', object: '#8e44ad',
+  },
+  compartment: '#ffffff',
+  compartmentText: '#333a48',
+  container: '#00000008',
+  containerBorder: '#9aa3b4',
 };
 
 /** A built-in theme by name, or a theme of your own. */
