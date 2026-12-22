@@ -48,7 +48,7 @@ The components fill their parent, so give the parent a height. Every prop is opt
 | Prop | Type | Default | What it does |
 |---|---|---|---|
 | `data` | `GraphData` | | The graph to show. Reloads (layout restarts) when the object identity changes; passing back the graph from `onChange` does not reset the layout. Nodes with `x`/`y` are pinned unless `pinned` is set. `NodeGraph` scatters nodes without a position near the centre and lets physics place them; `FlowChart` and the UML diagrams arrange everything if any node has no position (`SequenceDiagram` always does). |
-| `directed` | `boolean` | `false` (`NodeGraph`, `UseCaseDiagram`), `true` (others) | New links drawn in the editor get arrows. Per link: `directed: true` in the data. |
+| `directed` | `boolean` | `false` (`NodeGraph`, `UseCaseDiagram`), `true` (others) | New links drawn in the editor get arrows. Per link: `directed: true` or `false` in the data; `FlowChart` also gives arrows to links that don't mention it. |
 | `linkStyle` | `{ color?, width?, dashed? }` | thin translucent white | Link colour (CSS), thickness in world units (default 1) and dashing. Selected and highlighted links keep their own colours. |
 | `theme` | `'dark' \| 'light' \| Theme` | `'dark'` | Colours of everything on the canvas, and the wrapper's background. See [Themes](#themes). |
 | `readOnly` | `boolean` | `false` | Disables adding, removing and renaming, link drawing and link-route editing. Dragging nodes and notes still works, but doesn't move nodes between UML containers. |

@@ -22,9 +22,11 @@ export function noteToData(note: GraphNote): NoteData {
 export const attachedNote = (note: GraphNote): AttachedNote =>
   ({ node: note.owner.id, index: note.owner.notes.indexOf(note), ...noteToData(note) });
 
-export function linkToData(l: GraphLink): LinkData {
+/** `directedByDefault`: a link that doesn't mention `directed` would get an arrow, so one without has to say so. */
+function linkToData(l: GraphLink, directedByDefault: boolean): LinkData {
   const d: LinkData = { source: l.s.id, target: l.t.id };
   if (l.directed) d.directed = true;
+  else if (directedByDefault) d.directed = false;
   if (l.label) d.label = l.label;
   if (l.kind) d.kind = l.kind;
   if (l.sourceLabel) d.sourceLabel = l.sourceLabel;
@@ -76,6 +78,8 @@ export class Graph {
   links: GraphLink[] = [];
   /** Multigraph: allow any number of links between the same two nodes. */
   multi = false;
+  /** Whether links whose data doesn't say if they are directed get arrows, as in flowcharts. */
+  directedByDefault = false;
 
   setData(data: GraphData): void {
     const byId = new Map<GraphNode['id'], GraphNode>();
@@ -105,7 +109,7 @@ export class Graph {
     this.links = [];
     for (const l of data.links) {
       const s = byId.get(l.source), t = byId.get(l.target);
-      const link = s && t ? this.addLink(s, t, !!l.directed) : null;
+      const link = s && t ? this.addLink(s, t, !!(l.directed ?? this.directedByDefault)) : null;
       if (link && l.label) link.label = l.label;
       if (link) setLinkText(link, l);
       if (link && l.parent != null) link.parent = byId.get(l.parent);
@@ -124,8 +128,12 @@ export class Graph {
   toData(): GraphData {
     return {
       nodes: this.nodes.map(nodeToData),
-      links: this.links.map(linkToData),
+      links: this.links.map(l => this.linkToData(l)),
     };
+  }
+
+  linkToData(l: GraphLink): LinkData {
+    return linkToData(l, this.directedByDefault);
   }
 
   addNode(pos: { x: number; y: number }, linkTo: GraphNode | null = null, directed = false): GraphNode {

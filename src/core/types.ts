@@ -45,7 +45,7 @@ export interface AttachedNote extends NoteData {
 export interface LinkData {
   source: NodeId;
   target: NodeId;
-  /** Draws an arrow from source to target. Default: false. */
+  /** Draws an arrow from source to target. Default: true in flowcharts, false in everything else. */
   directed?: boolean;
   /** Text on the link (drawn by flowcharts and UML diagrams, e.g. "Yes" / "No"). */
   label?: string;

@@ -189,7 +189,7 @@ export function parseText(text: string, warnings?: string[]): GraphData {
         if (open.length) extra.parent = open[open.length - 1];
         if (sep === '->') links.push({ source: a, target: b, directed: true, ...extra });
         else if (sep === '<-') links.push({ source: b, target: a, directed: true, ...extra });
-        else links.push({ source: a, target: b, ...extra });
+        else links.push({ source: a, target: b, directed: false, ...extra });
       }
     }
   }

@@ -1,5 +1,5 @@
 import { escapeLines, unescapeLines, type TextOptions } from '../core/format.js';
-import { attachedNote, Graph, linkToData, memberLines, nodeToData, noteOffset, noteToData, validWeight } from '../core/graph.js';
+import { attachedNote, Graph, memberLines, nodeToData, noteOffset, noteToData, validWeight } from '../core/graph.js';
 import type {
   AttachedNote, ContextMenuInfo, GraphData, GraphLink, GraphNode, GraphNote, NodeData, NodeId, NoteData, Selection,
 } from '../core/types.js';
@@ -328,7 +328,7 @@ export abstract class Editor {
   getSelection(): Selection {
     return {
       node: this.selected ? nodeToData(this.selected) : null,
-      link: this.selectedEdge ? linkToData(this.selectedEdge) : null,
+      link: this.selectedEdge ? this.graph.linkToData(this.selectedEdge) : null,
       note: this.selectedNote ? attachedNote(this.selectedNote) : null,
       nodes: this.selectedNodes().map(nodeToData),
     };
@@ -392,7 +392,7 @@ export abstract class Editor {
     else if (!node && !edge) this.select(null);
     this.emit('contextmenu', {
       node: node ? nodeToData(node) : null,
-      link: edge ? linkToData(edge) : null,
+      link: edge ? this.graph.linkToData(edge) : null,
       note: note ? attachedNote(note) : null,
       x: sx, y: sy,
       world: this.viewport.toWorld(sx, sy),

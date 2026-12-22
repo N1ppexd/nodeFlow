@@ -51,7 +51,7 @@ Only `id` (nodes) and `source`/`target` (links) are required.
 | Field | Type | Meaning |
 |---|---|---|
 | `source`, `target` | node id | The two nodes. Links to an id that isn't in `nodes` are dropped. |
-| `directed` | `boolean` | Draws an arrow from source to target. Default `false`. |
+| `directed` | `boolean` | Draws an arrow from source to target. Default: `true` in `FlowChart`, `false` in the others. |
 | `label` | `string` | Text on the link, e.g. Yes / No on a decision branch. |
 | `kind` | `string` | A type tag, e.g. `inheritance`. Drawn by [UML diagrams](#uml-diagrams). |
 | `sourceLabel`, `targetLabel` | `string` | Texts at the two ends, e.g. the multiplicities `1` and `0..*`. Drawn by [UML diagrams](#uml-diagrams). |
@@ -80,7 +80,8 @@ UML diagrams have [kinds of their own](#uml-diagrams), for nodes and for links.
 | Nodes without `x`/`y` | Scattered near the centre, then placed by physics | The whole chart is arranged | The whole diagram is arranged (`SequenceDiagram` ignores positions) |
 | Several links between the same two nodes | Allowed, drawn as separate curves | Only `A -> B` together with `B -> A`; other duplicates are dropped | Allowed, drawn side by side |
 | Self-links (`A -> A`) | Allowed, drawn as a loop | Dropped | Allowed, drawn as a loop |
-| Links without `directed` | No arrow | Arrow, unless `directed: false` | No arrow, unless the link's kind has one |
+| Links that don't mention `directed` | No arrow | Arrow | No arrow, unless the link's kind has one |
+| Links without an arrow in `getData()` | `directed` left out | `directed: false` | `directed` left out |
 | Weights | Drawn | Removed on load | Removed on load |
 | Waypoints | Kept, not drawn | Used as the link's route | Used as the link's route (not in use case and sequence diagrams) |
 | `members`, `parent`, link kinds and end texts | Kept, not drawn | Kept, not drawn | Drawn |
@@ -213,7 +214,7 @@ Ask -> Start | No
 
 | Write | Means |
 |---|---|
-| `A - B` | Plain link (also `A -- B`, `A <-> B`, `A, B`) |
+| `A - B` | Plain link, without an arrow (also `A -- B`, `A <-> B`, `A, B`) |
 | `A -> B` | Arrow from A to B |
 | `A <- B` | Arrow from B to A |
 | `A - B -> C` | Chain: several links on one line |

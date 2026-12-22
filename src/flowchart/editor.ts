@@ -23,12 +23,10 @@ export class FlowEditor extends RoutedEditor {
   private lastRun: RunState | null = null;
   private runListeners = new Set<(state: RunState) => void>();
 
-  /**
-   * Links that don't say otherwise get arrows (`directed: false` keeps a link plain).
-   * A graph with any unpositioned node is arranged automatically.
-   */
-  override loadGraph(data: GraphData): void {
-    super.loadGraph({ nodes: data.nodes, links: data.links.map(l => ({ ...l, directed: l.directed ?? true })) });
+  constructor() {
+    super();
+    // Links that don't say otherwise get arrows; `directed: false` keeps a link plain
+    this.graph.directedByDefault = true;
   }
 
   protected override loaded(data: GraphData): void {
